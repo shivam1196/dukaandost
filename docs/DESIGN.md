@@ -108,9 +108,54 @@ TODO
 | Kya galat hua | Asar | Plan |
 |---|---|---|
 | LLM ne refund tool 2 baar call kiya | Double refund 💸 | Idempotency key + unique constraint |
+| LLM ne customer verify kiye bina refund tool call kiya | Galat account me refund 💸 | Programmatic prerequisite: verified customer ID ke bina tool block (section 12, rule 1) |
+| LLM ne limit se bada refund maanga | Policy toot gayi | Code me limit check, escalation pe redirect (section 12, rule 1) |
+| Tool timeout aur "order nahi mila" dono ka ek hi error | Agent galat retry ya galat jawab de | Structured `ToolError(category, retryable)`, empty result ko error mat banao |
+| Lambi chat me amount/order ID summary me kho gaya | Galat refund amount | "Case facts" block har prompt ke saath |
 | Customer ne prompt injection kiya | TODO | TODO |
 | Vector DB down | TODO | TODO |
 | TODO | TODO | TODO |
 
 ## 11. Open questions
 - TODO
+
+## 12. Design rules (exam guide se seekhe, inke khilaf mat jaana)
+
+> Ye rules Claude Certified Architect exam guide ke sample sawalon se aaye hain, aur hamara pehla plan inke khilaf tha.
+> Har milestone ka design inhi ke hisaab se check karna.
+
+### Rule 1: Zaroori business rules code se enforce karo, prompt se nahi (CCA 1.4, 1.5)
+**Pehla plan (galat):** refund ke rules system prompt me likhna ("pehle customer verify karo", "₹2000 se upar mat karo").
+**Kyun galat:** LLM prompt ko zyada-tar maanta hai, hamesha nahi. Paise aur identity wale kaam me "zyada-tar" kaafi nahi hai.
+**Sahi design:**
+- `processRefund` / `lookupOrder` tool tab tak block jab tak `getCustomer` ne verified customer ID na di ho (code me state check)
+- Limit se upar ka refund tool call code hi rok de aur escalation flow pe bheje
+- Prompt me bhi likho (taaki LLM sahi raasta pakde), lekin **guarantee code ki hai**
+
+| Kaam | Prompt se | Code se |
+|---|---|---|
+| Tone, style, kaise baat karni hai | ✅ | |
+| Kaunsa tool kab use karna hai (guidance) | ✅ | |
+| Pehle verify, phir refund | | ✅ |
+| Refund limit | | ✅ |
+| User A ko User B ka data na mile | | ✅ |
+
+### Rule 2: Escalation saaf criteria se, sentiment ya confidence se nahi (CCA 5.2)
+**Pehla plan (galat):** "gussa customer → human", "agent ka confidence kam → human".
+**Kyun galat:** gussa hona case ki mushkil ka sign nahi hai, kyunki simple case pe bhi log gusse me hote hain. Aur LLM ka khud bataya confidence score calibrated nahi hota. Wo mushkil case pe bhi confident ho sakta hai.
+**Sahi design:** system prompt me explicit criteria + few-shot examples:
+- Customer khud human maange → **turant** escalate
+- Policy chup hai ya exception chahiye → escalate
+- Agent aage nahi badh paa raha → escalate
+- Gussa + simple case → pehle solve karne ki offer; customer dobara human maange tab escalate
+- Ek naam ke kai customers → aur identifier maango, andaze se mat chuno
+
+`tickets.sentiment` field rakh sakte ho (reports ke liye), lekin escalation ka faisla usse nahi hoga.
+
+### Rule 3: Agent loop model ke signal se khatam ho (CCA 1.1)
+**Pehla plan (galat):** "max iterations" ko stop condition banana.
+**Kyun galat:** cap se loop beech me kat jayega jab kaam aadha ho, ya bekaar chalta rahega jab kaam ho chuka ho.
+**Sahi design:**
+- Loop tab khatam jab model aur tool call na maange (kaam pura)
+- Max iterations sirf **safety net** hai: hit ho to graceful escalation, aur ise bug maan ke log karo
+- Model ke text me "done" jaise shabd dhoondh ke loop rokna bhi galat hai

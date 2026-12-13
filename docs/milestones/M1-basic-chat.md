@@ -29,6 +29,12 @@ Customer ek chat window me sawal pooche aur AI "DukaanDost" ki tone me jawab de,
 - [ ] "Mera order kahan hai?" pe AI **jhooth nahi bolta**, balki kehta hai ki abhi order check nahi kar sakta
 - [ ] Store name config me badlo to jawab me naya naam aaye (bina code change ke)
 - [ ] Ek test jisme `ChatModel` mock ho aur controller ka flow check ho
+- [ ] Streaming ke beech browser tab band karo, to server pe generation ruk jaaye (logs me dikhe) (AI#22)
+- [ ] Har request ka time-to-first-token (TTFT) log ho (AI#7)
+
+## Interview angle
+- Request aane se first token tak kya-kya hota hai? Apne shabdon me `learnings.md` me likho (Inf#1)
+- Streaming me client disconnect ho jaaye to kya hota hai, aur cancel kyun zaroori hai (cost!)? (AI#22)
 
 ## Main khud likhunga ✍️
 - `ChatClient` bean ki configuration (`ChatClient.Builder` se, default system prompt ke saath)
