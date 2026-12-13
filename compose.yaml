@@ -1,13 +1,27 @@
 services:
-  ollama:
-    image: 'ollama/ollama:latest'
-    ports:
-      - '11434'
   postgres:
-    image: 'postgres:latest'
+    # Postgres with the pgvector extension available (used from M4 for RAG).
+    image: 'pgvector/pgvector:pg17'
+    labels:
+      # Spring Boot detects services by image name; "pgvector/pgvector" isn't recognised as Postgres
+      # without this label, so no DataSource would be auto-configured.
+      org.springframework.boot.service-connection: postgres
     environment:
-      - 'POSTGRES_DB=mydatabase'
-      - 'POSTGRES_PASSWORD=secret'
-      - 'POSTGRES_USER=myuser'
+      - 'POSTGRES_DB=dukaandost'
+      - 'POSTGRES_USER=dukaandost'
+      # Local-dev default only; override via the POSTGRES_PASSWORD env var.
+      - 'POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-localdev}'
     ports:
-      - '5432'
+      - '5432:5432'
+    volumes:
+      - 'pgdata:/var/lib/postgresql/data'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U dukaandost -d dukaandost']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# Ollama is NOT run here: it runs natively on the Mac to use the Apple GPU (Metal).
+
+volumes:
+  pgdata:
