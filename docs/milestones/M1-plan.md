@@ -24,7 +24,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 - ✅ Step 1: Open questions + plan
 - ✅ Step 2: `ChatClient` bean: `chat/DukaanDostChatConfiguration.java` (`defaultSystem` + inline system prompt v1)
 - ✅ Step 3: `chat/ChatService.java`: `chat(String)` → `.prompt().user(...).call().content()`
-  - Chhota cleanup bacha: line 11 pe extra `;`
+  - Extra `;` cleanup ho gaya
 - ✅ Step 4 (Claude): `store/StoreProperties`, `chat/ChatRequest`, `chat/ChatReply`, `chat/ChatController` (`POST /api/chat`: 400 / 503)
   - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-005 suggest karna hai
   - `spring.mvc.problemdetails.enabled=true`: Spring ke errors bhi RFC 9457 ProblemDetail format me

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 public class ChatService {
 
 
-    private final ChatClient chatClient;;
+    private final ChatClient chatClient;
 
 
     public ChatService(ChatClient chatClient) {
