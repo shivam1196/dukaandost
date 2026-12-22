@@ -20,15 +20,30 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 - `{storeName}` jaise variables StringTemplate syntax se aate hain (PromptTemplate, step 7). M10 ke prompt versioning me bhi kaam aayega.
 - → ADR-005 suggest karunga.
 
-## Progress (17/12/2026 ko session ruka)
+## Progress (23/12/2026 ko session ruka)
 - ✅ Step 1: Open questions + plan
 - ✅ Step 2: `ChatClient` bean: `chat/DukaanDostChatConfiguration.java` (`defaultSystem` + inline system prompt v1)
 - ✅ Step 3: `chat/ChatService.java`: `chat(String)` → `.prompt().user(...).call().content()`
-  - Review me bacha: `chatClient` field ko `private final` banana
-- ⏭️ **Agla: Step 4 (Claude):** `StoreProperties`, `ChatRequest`/`ChatReply`, `ChatController` (`POST /api/chat`)
-- Phir step 5 (curl), 6 (prompt v2/v3 + `.st` file), 7 (PromptTemplate), 8 (temperature)
+  - Chhota cleanup bacha: line 11 pe extra `;`
+- ✅ Step 4 (Claude): `store/StoreProperties`, `chat/ChatRequest`, `chat/ChatReply`, `chat/ChatController` (`POST /api/chat`: 400 / 503)
+  - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-005 suggest karna hai
+  - `spring.mvc.problemdetails.enabled=true`: Spring ke errors bhi RFC 9457 ProblemDetail format me
+- ✅ Step 5: curl se v1 prompt test kiya (neeche observations)
+- ⏭️ **Agla: Step 6 (user):** system prompt v2, `src/main/resources/prompts/support-system.st` me, `@Value("classpath:...") Resource` + `defaultSystem(Resource)`
+- Phir step 7 (PromptTemplate, `{storeName}`), 8 (temperature)
 
-Resume prompt: *"CLAUDE.md aur docs/milestones/M1-plan.md padho. Progress section se aage, step 4 se shuru karo."*
+### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
+Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"
+- ❌ Store ka naam "Dukaandost" aaya, config wala "Desi Threads" nahi (prompt me hardcoded; step 7 me theek hoga)
+- ❌ Model ne khud ko "Nikita" naam de diya (prompt me assistant ki pehchaan nahi)
+- ⚠️ Order status invent nahi kiya, par "Dukaandost account", "login", "My Orders section", "complaint bheji jayegi" jaise features bana diye
+- ❌ Toota Hinglish ("Mera pareshan!", "yard karna hain", "konto"), Hinglish sawal ka English jawab, pehle ek baar Chinese bhi
+- ⚠️ "I don't know." literal copy, phir bhi baat jaari
+- 🎲 Same sawal pe alag jawab (temperature, step 8)
+- ⏱️ Pehla jawab ~9.7 s (model load), baaki 2–5 s
+- **Part 2 ke liye note kiya:** `@RestControllerAdvice` me Spring AI ke exceptions: `NonTransientAiException` (jaise model nahi mila, abhi 500 deta hai) → 502/503, `TransientAiException` → 503. Unhandled 500 abhi purane Boot format me aata hai, ProblemDetail me nahi.
+
+Resume prompt: *"CLAUDE.md aur docs/milestones/M1-plan.md padho. Progress section se aage, agle step se shuru karo."*
 
 Setup notes:
 - IntelliJ 2025.2 me Maven home **"Bundled (Maven 3)"** pe set hai, kyunki wrapper wale Maven 3.10.3 ke saath import fail hota tha (`Guice ... ArtifactHandlerManager`). Terminal me `./mvnw` normal chalta hai.
