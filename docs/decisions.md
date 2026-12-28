@@ -51,3 +51,19 @@
 - **Options:** (a) `spring.jpa.hibernate.ddl-auto=update` + `data.sql`/`CommandLineRunner`, (b) Flyway versioned SQL migrations + `ddl-auto=validate`
 - **Decision:** Flyway. Schema `V1__create_store_tables.sql` me hai, seed data `V2__seed_store_data.sql` me. Hibernate sirf `validate` karta hai.
 - **Kyun:** `update` mode schema ka andaaza lagata hai: columns add to karta hai, par rename, drop aur constraints sambhal nahi pata, aur production me ise koi use nahi karta. Migrations git me versioned rehti hain aur har baar ek hi tarah chalti hain. Seed sirf ek baar chalta hai, to restart pe duplicate rows nahi bante. `validate` se entity aur table ka mismatch app start hote hi pakda jaata hai. Trade-off: SQL haath se likhna padta hai, aur jo migration chal chuki hai use edit nahi kar sakte, badlav ke liye naya `V<n>__` banana padta hai.
+
+## ADR-005: System prompt `.st` resource file me, Java code me nahi
+- **Date:** 2026-12-28
+- **Milestone:** M1
+- **Context:** v1 system prompt `DukaanDostChatConfiguration` me Java text block tha. v2 ~60 lines ka hai (role, limits, language, rules, examples), aur aage v3, step 7 ke variables (`{storeName}`, `{tone}`) aur M10 ki prompt versioning aayegi.
+- **Options:** (a) Java `String` constant / text block, (b) `src/main/resources/prompts/*.st` file, `@Value("classpath:...") Resource` + `ChatClient.Builder#defaultSystem(Resource)` se load, (c) database ya external config me prompt
+- **Decision:** (b). Support prompt `src/main/resources/prompts/support-system.st` me hai, app start pe classpath se load hota hai.
+- **Kyun:** Prompt ek "content" hai, code nahi: file me padhna, likhna aur git diff dekhna aasan hai, aur prompt badalne pe Java code nahi chhuna padta. `.st` extension StringTemplate syntax dikhata hai, jo step 7 me PromptTemplate variables ke liye kaam aayega. (c) abhi zaroorat se zyada hai. Trade-off: prompt app start pe ek baar load hota hai, to badalne ke baad restart chahiye. File galat jagah ho to error tabhi aata hai jab bean banta hai. Aur `{ }` brackets template variable maane jaate hain, to prompt text me literal brackets nahi likh sakte.
+
+## ADR-006: Interactive chat ke liye LLM retry fail-fast
+- **Date:** 2026-12-28 (setting M1 Step 4 me lagi thi)
+- **Milestone:** M1
+- **Context:** Spring AI har LLM call ko fail hone pe khud retry karta hai. Defaults: `max-attempts=10`, pehla wait 2 s, har baar x5. Test me Ollama band karke `POST /api/chat` bheja to 503 ki jagah request latak gayi (curl 240 s pe ruka; poore 10 attempts me ~1.5 ghante se zyada lagte).
+- **Options:** (a) Spring AI defaults rehne do, (b) `spring.ai.retry.*` chhota karo: 1 jaldi retry, phir fail, (c) retry band karo (`max-attempts=1`)
+- **Decision:** (b). `spring.ai.retry.max-attempts=2`, `backoff.initial-interval=1s`, `multiplier=2`, `max-interval=5s`. Fail hone pe `ChatController` ~3 s me 503 ProblemDetail deta hai.
+- **Kyun:** Chat me customer jawab ka intezaar kar raha hai; ghanton latakne se behtar hai jaldi saaf error dena, aur server threads bhi nahi atakte. Ek retry chhote glitch sambhal leta hai, jo (c) me nahi hota. Trade-off: Ollama 5-10 s ke liye atka ho (jaise model load) to pehle default retry khud theek kar deta, ab user ko error milega. Ye setting poore app pe lagti hai: aage koi background job (jahan intezaar theek hai) aaye to use alag retry chahiye hoga, tab ye decision dobara dekhna.

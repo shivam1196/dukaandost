@@ -18,7 +18,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 **3. System prompt code me ya `.st` file me? → `src/main/resources/prompts/support-system.st`**
 - Lamba prompt aur uske kai versions file me padhna/diff karna aasan hai. `ChatClient.Builder#defaultSystem(Resource)` file seedha leta hai.
 - `{storeName}` jaise variables StringTemplate syntax se aate hain (PromptTemplate, step 7). M10 ke prompt versioning me bhi kaam aayega.
-- → ADR-005 suggest karunga.
+- → ADR-005 (decisions.md)
 
 ## Progress (23/12/2026 ko session ruka)
 - ✅ Step 1: Open questions + plan
@@ -26,7 +26,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 - ✅ Step 3: `chat/ChatService.java`: `chat(String)` → `.prompt().user(...).call().content()`
   - Extra `;` cleanup ho gaya
 - ✅ Step 4 (Claude): `store/StoreProperties`, `chat/ChatRequest`, `chat/ChatReply`, `chat/ChatController` (`POST /api/chat`: 400 / 503)
-  - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-005 suggest karna hai
+  - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-006 (decisions.md)
   - `spring.mvc.problemdetails.enabled=true`: Spring ke errors bhi RFC 9457 ProblemDetail format me
 - ✅ Step 5: curl se v1 prompt test kiya (neeche observations)
 - 🔄 Step 6 (user), 28/12/2026: system prompt v2 ban gaya, `src/main/resources/prompts/support-system.st` me, aur `@Value("classpath:...") Resource` + `defaultSystem(Resource)` se wire ho gaya. v2 tested (neeche observations).
