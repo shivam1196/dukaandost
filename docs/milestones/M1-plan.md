@@ -29,7 +29,10 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-005 suggest karna hai
   - `spring.mvc.problemdetails.enabled=true`: Spring ke errors bhi RFC 9457 ProblemDetail format me
 - ✅ Step 5: curl se v1 prompt test kiya (neeche observations)
-- ⏭️ **Agla: Step 6 (user):** system prompt v2, `src/main/resources/prompts/support-system.st` me, `@Value("classpath:...") Resource` + `defaultSystem(Resource)`
+- 🔄 Step 6 (user), 28/12/2026: system prompt v2 ban gaya, `src/main/resources/prompts/support-system.st` me, aur `@Value("classpath:...") Resource` + `defaultSystem(Resource)` se wire ho gaya. v2 tested (neeche observations).
+  - Is ek baar ke liye CLAUDE.md rule ka exception tha: v2 ka draft Claude ne chat me likha, user ne apne badlaav ke saath file me type kiya.
+  - Chhote cleanup baaki: config me purana `CHAT_SYSTEM_PROMPT` constant hatana hai (ab use nahi hota), `@Value(...)Resource` ke beech space.
+- ⏭️ **Agla: v3 (user):** ek baar me ek hi badlaav, har badlaav ke baad wahi 6 sawal dobara. Order: 1) language, 2) accessories category, 3) refund wala jhootha vaada
 - Phir step 7 (PromptTemplate, `{storeName}`), 8 (temperature)
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
@@ -41,6 +44,26 @@ Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my
 - ⚠️ "I don't know." literal copy, phir bhi baat jaari
 - 🎲 Same sawal pe alag jawab (temperature, step 8)
 - ⏱️ Pehla jawab ~9.7 s (model load), baaki 2–5 s
+
+### Step 6: v2 prompt ke observations (28/12/2026)
+Prompt: `src/main/resources/prompts/support-system.st` (sections: Role, can help, cannot help + kya bolna hai, Language and style, Rules, 6 examples: 3 Hinglish + 3 English).
+Sawal (har ek 2 baar): v1 wale 3, aur 3 naye jinke examples prompt me nahi hain: "Refund kaise milega?", "Do you sell bags?", "Mujhe shaadi ke liye kuch suggest karo"
+
+| Sawal | v2 jawab | |
+|---|---|---|
+| Hi, aap kaun ho? | "Namaste! Main Guide hu, Desi Threads ka support assistant..." (dono baar same, example copy) | ✅ |
+| Mera order kahan hai? | "I can't check order details here yet. Please keep your order number handy." | ⚠️ sahi baat, par English me |
+| Where is my order #12? | "I can't check order details here yet..." | ✅ |
+| Refund kaise milega? | "...share your order number so I can assist you better" | ⚠️ English + jhootha vaada |
+| Do you sell bags? | "No, we don't sell bags." (seed me Jute Tote Bag hai) | ❌ galat |
+| Shaadi ke liye suggest karo | "kurta and saree sections... variety of styles and fabrics... accessories" | ⚠️ English + thoda invent |
+
+- ✅ v1 se bada sudhaar: sahi store naam, koi nakli naam nahi, Chinese nahi, "My Orders section" jaise nakli features nahi, jawab lagbhag deterministic
+- ❌ Language rule fail: 4 Hinglish sawal me se 3 ka jawab English me. "Mera order kahan hai?" ka exact Hinglish example hone ke bawajood. Shayad English instructions aur milta-julta English example ("Where is my order #12?") zyada pull karte hain.
+- ❌ Jo prompt me nahi likha, model ke liye exist nahi karta: accessories list me nahi thi, to "bags nahi bechte" bol diya
+- ⚠️ Do rules ka takraav: "ask one short question" + "can't check orders" milke "order number do, main madad karunga" ban gaya (vaada jo pura nahi ho sakta)
+- 💡 Example wale sawal shabd-dar-shabd copy hote hain; asli test naye sawalon se hota hai
+
 - **Part 2 ke liye note kiya:** `@RestControllerAdvice` me Spring AI ke exceptions: `NonTransientAiException` (jaise model nahi mila, abhi 500 deta hai) → 502/503, `TransientAiException` → 503. Unhandled 500 abhi purane Boot format me aata hai, ProblemDetail me nahi.
 
 Resume prompt: *"CLAUDE.md aur docs/milestones/M1-plan.md padho. Progress section se aage, agle step se shuru karo."*

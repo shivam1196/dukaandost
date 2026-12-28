@@ -2,8 +2,10 @@ package com.dukaandost.chat;
 
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
 
 @Configuration
 public class DukaanDostChatConfiguration {
@@ -15,9 +17,10 @@ public class DukaanDostChatConfiguration {
 
 
     @Bean
-    public ChatClient createChatClient(ChatClient.Builder chatClientBuilder) {
+    public ChatClient createChatClient(ChatClient.Builder chatClientBuilder,
+                                       @Value("classpath:prompts/support-system.st")Resource systemPrompt) {
         return chatClientBuilder
-                .defaultSystem(CHAT_SYSTEM_PROMPT)
+                .defaultSystem(systemPrompt)
                 .build();
     }
 }
