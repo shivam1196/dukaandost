@@ -32,8 +32,13 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 - ✅ Step 6 (user), 28/12/2026: system prompt v2 → v3 (4 rounds), `src/main/resources/prompts/support-system.st` me, `@Value("classpath:...") Resource` + `defaultSystem(Resource)` se wired. Observations aur known limitations neeche. Iteration yahin roka: `qwen2.5:7b` ki limit pe pahunch gaye (ek fix, doosri cheez bigadti hai).
   - Is ek baar ke liye CLAUDE.md rule ka exception tha: v2 ka draft Claude ne chat me likha, user ne apne badlaav ke saath file me type kiya.
   - Chhote cleanup baaki: config me purana `CHAT_SYSTEM_PROMPT` constant hatana hai (ab use nahi hota), `@Value(...)Resource` ke beech space. Prompt me language rules do jagah hain (Role ke neeche + `# Language and style`).
-- ⏭️ **Agla: Step 7:** PromptTemplate concept (Claude samjhayega), phir `{storeName}`/`{tone}` config se (user)
-- Phir step 8 (temperature): wahi 6 sawal 0.0 / 0.7 / 1.2 pe; dekhna ki toota Hinglish / ulti language kam hoti hai ya nahi
+- ✅ Step 7, 28/12/2026: PromptTemplate. Prompt me `{storeName}` (examples ke andar bhi) aur `{tone}`; config me `defaultSystem(system -> system.text(resource).param("storeName", ...).param("tone", ...))`, values `StoreProperties` se.
+  - User ke kehne pe ye code bhi Claude ne likha (CLAUDE.md learning-mode rule ka ek baar ka exception). TODO (user): lambda wali lines khud dobara type karke samajhna.
+  - Acceptance ✅: default → "Desi Threads"; `DUKAANDOST_STORE_NAME="Ghar Ka Ghee"` (code change nahi) → "Ghar Ka Ghee ka support assistant"
+  - Validation ✅: prompt me `{ownerName}` bina value ke → `IllegalStateException: Not all variables were replaced... [ownerName]`, prompt model tak nahi gaya
+  - Seekh: variables har request pe render hote hain, isliye ye galti startup pe nahi, pehli chat request pe 500 banti hai (startup pe pakadna ho to bean banate waqt ek baar render karke check; Part 2 error handling ke saath socho)
+  - Seekh: `-Dspring-boot.run.arguments="--x=Ghar Ka Ghee"` space pe toot jaata hai (sirf "Ghar" pahuncha); env var `DUKAANDOST_STORE_NAME` (relaxed binding) se poora naam aaya
+- ⏭️ **Agla: Step 8 (user):** temperature experiment, wahi 6 sawal 0.0 / 0.7 / 1.2 pe; dekhna ki toota Hinglish / ulti language kam hoti hai ya nahi. Hint: `ChatClientRequestSpec#options(...)` / `defaultOptions(...)`, `OllamaChatOptions`. Results learnings.md me apne shabdon me.
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
 Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"
