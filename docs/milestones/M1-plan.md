@@ -20,7 +20,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
 - `{storeName}` jaise variables StringTemplate syntax se aate hain (PromptTemplate, step 7). M10 ke prompt versioning me bhi kaam aayega.
 - → ADR-005 (decisions.md)
 
-## Progress (23/12/2026 ko session ruka)
+## Progress (28/12/2026 ko session ruka: Part 1 done)
 - ✅ Step 1: Open questions + plan
 - ✅ Step 2: `ChatClient` bean: `chat/DukaanDostChatConfiguration.java` (`defaultSystem` + inline system prompt v1)
 - ✅ Step 3: `chat/ChatService.java`: `chat(String)` → `.prompt().user(...).call().content()`
@@ -40,6 +40,9 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Seekh: `-Dspring-boot.run.arguments="--x=Ghar Ka Ghee"` space pe toot jaata hai (sirf "Ghar" pahuncha); env var `DUKAANDOST_STORE_NAME` (relaxed binding) se poora naam aaya
 - 🔄 Step 8 (user), 28/12/2026: temperature experiment chal gaya (results neeche). Temperature `spring.ai.ollama.chat.temperature` property se (code me `defaultOptions` try kiya, lambda se compile error: `ChatOptions.Builder` functional interface nahi, builder object chahiye; phir property wala raasta chuna). Runs env var `SPRING_AI_OLLAMA_CHAT_TEMPERATURE` se.
   - Baaki (user): `application.properties` me final temperature chunna (✅ 0.2, ADR-008; 0.4 wala ADR-007 superseded), learnings.md me nateeja apne shabdon me, ADR-007 (support chat ke liye low temperature) draft karna ya Claude se karwana
+- ✅ Learnings: `docs/learnings.md` me M1 Part 1 section (Claude draft, user ke kehne pe; baad me apne shabdon me likhna)
+- ⏭️ **Agla: M1 Part 2 (naya session):** pehle plan do. Scope: streaming `GET /api/chat/stream` (`Flux` → SSE, named `error` event), `index.html`, TTFT logging, client disconnect pe cancel, mocked `ChatModel` ke saath controller test, `@RestControllerAdvice` (`NonTransientAiException` → 502/503, `TransientAiException` → 503, unhandled bhi ProblemDetail me)
+- User ke pending chhote kaam (Part 2 ke saath kabhi bhi): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
 Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"

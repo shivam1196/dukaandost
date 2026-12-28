@@ -2,6 +2,15 @@
 
 > Ye aapki apni diary hai. **Claude se mat likhwana.**
 > Har milestone ke baad 5-10 minute me apne shabdon me likho. Apne words me likhna hi asli revision hai.
+>
+> ✍️ M0 aur M1 Part 1 ke draft Claude ne likhe hain (user ke kehne pe). Baad me padh ke apne shabdon me dobara likhna.
+
+| Milestone | Ek line me | Jump |
+|---|---|---|
+| M0 | Postgres Docker me, Ollama Mac pe, fake store data | [M0](#m0-setup--15122026) |
+| M1 Part 1 | Pehli AI chat: system prompt, PromptTemplate, temperature | [M1 Part 1](#m1-part-1-pehli-ai-chat--2228122026) |
+
+**Icons:** 💡 aha moment · 🐛 bug ki kahani · 🧪 experiment · ⚠️ dhyan rakhna · 🧠 khud se pucho
 
 ## Template
 
@@ -18,39 +27,312 @@
 ---
 
 ## M0: Setup  (15/12/2026)
-> ✍️ TODO: Ye draft Claude ne likha hai. Baad me padh ke apne shabdon me dobara likhna.
 
-**Concept apne shabdon me:**
-- Spring Boot Docker Compose support app start pe `compose.yaml` ke containers chala deta hai, aur image ke naam se DB connection khud bana deta hai (ServiceConnection). `spring.datasource.*` likhna hi nahi pada.
-- Starter + auto-configuration: dependency add karo aur properties likho, bean khud ban jaata hai (jaise `OllamaChatModel`). `--debug` ki "Positive matches" list me dikhta hai ki kaunsi auto-config kis condition se chali (jaise `spring.ai.model.chat=ollama`).
-- Flyway: schema aur seed data versioned SQL files (`V1__`, `V2__`) me rehte hain aur har migration sirf ek baar chalti hai. Hibernate sirf `validate` karta hai.
+### 🎯 Ek nazar me
+- `./mvnw spring-boot:run` chalao, aur Spring Boot **khud** Docker me Postgres chala ke usse connect ho jaata hai.
+- LLM Mac pe **native Ollama** me chalta hai, Docker me nahi, taaki Apple GPU mile (ADR-003).
+- Database ka schema **Flyway** ki SQL files me hai, Hibernate sirf check karta hai (ADR-004).
 
-**Sabse zyada time kahan laga:**
-- Ye samajhne me ki app ko DB kyun nahi mil raha, jabki container chal raha tha (pgvector label wali problem, neeche dekho).
+### 🧩 Concepts
 
-**Galti jo hui aur kya seekha:**
-- `pgvector/pgvector` image ko Spring Boot ne Postgres nahi pehchana, aur error aaya `Failed to determine a suitable driver class`. Fix: `compose.yaml` me label `org.springframework.boot.service-connection: postgres`. Seekh: ServiceConnection image ke naam se pehchanta hai.
-- `src/test/resources/application.properties` main wali file ko replace kar deti hai, merge nahi karti. Isse test me `ddl-auto=validate` jaisi settings chhoot jaati.
-- Spring AI 2.x me `spring.ai.ollama.chat.options.model` deprecated hai, ab `spring.ai.ollama.chat.model` use hota hai. Purane tutorials pe bharosa mat karo.
-- `init.*` properties likhi thi jo sab default values hi thi. Pehle docs ki table me default dekh lena chahiye.
-- IntelliJ me properties file save nahi hui thi, aur Docker Desktop band tha to app start nahi hui. Chhoti cheezein, par time le gayi.
+**Docker Compose support: "app khud apna DB le aata hai"**
+App start hote hi Spring Boot `compose.yaml` padhta hai, `docker compose up` chalata hai, aur image ka naam dekh ke samajh jaata hai ki ye Postgres hai. Phir DB ka URL, user aur password **khud** bhar deta hai. Isko **ServiceConnection** kehte hain. `spring.datasource.*` likhna hi nahi pada.
 
-**Experiment ke results:**
-- `ollama run qwen2.5:7b --verbose` (Apple M4, 16 GB): eval rate ~21.5 tokens/s, prompt eval ~108 tokens/s, 256 tokens ka jawab ~12 s me.
-- Sawal: "Mera order 1234 abhi tak nahi aaya, kya karu?" (bina system prompt ke):
-  - Sawal Hinglish me tha, par jawab English me aaya.
-  - Model ne khud ko seller nahi samjha, bola "Contact the Seller".
-  - Order id ko tracking number maan liya.
-  - Jawab lamba aur generic tha (6 points).
-  - Achhi baat: koi fake order status nahi banaya.
-  - M1 me system prompt ke baad isi sawal se compare karna hai.
+**Auto-configuration: "dependency daalo, bean taiyaar"**
+Starter add karo aur ek property likho (`spring.ai.model.chat=ollama`). Spring khud `OllamaChatModel` bean bana deta hai. Ye kaise hua, wo dekhna ho to app `--debug` se chalao aur CONDITIONS EVALUATION REPORT me "Positive matches" dekho.
 
-**Claude Code ke baare me kya seekha:**
-- Plan mode me Claude sirf plan file edit kar sakta hai, project files nahi. Plan ko project me rakhna ho to approve karne ke baad copy karwana padta hai.
-- Chhote steps + har step ke baad verify (app start, curl, psql) se galtiyan turant pakdi gayi.
-- Claude ne property names jar ki metadata se verify kiye. Ye docs/tutorials se zyada pakka hai.
-- Session resume: `claude -c` (latest session) ya `claude -r` (list).
+**Flyway: "database ka git"**
+Har schema change ek numbered SQL file hai (`V1__`, `V2__`), aur har file **sirf ek baar** chalti hai. Hibernate `validate` mode me sirf check karta hai ki entity aur table match karte hain. Match nahi hue to app start hi nahi hogi, aur ye achhi baat hai.
 
-**Interview me kaise samjhaunga (2 line):**
-- Postgres (pgvector) Docker me chalta hai, aur Spring Boot use khud start karke connect karta hai. Schema Flyway migrations se versioned hai.
-- LLM Mac pe native Ollama me chalta hai taaki GPU mile, aur Spring AI ka starter `OllamaChatModel` bean khud bana deta hai.
+### 🐛 Bug ki kahaniyan
+
+| Kya dikha | Asli wajah | Fix | 💡 Seekh |
+|---|---|---|---|
+| `Failed to determine a suitable driver class` | `pgvector/pgvector` image ko Boot ne Postgres nahi pehchana | `compose.yaml` me label `org.springframework.boot.service-connection: postgres` | ServiceConnection image ke **naam** se pehchanta hai |
+| Test me settings gayab | `src/test/resources/application.properties` main file ko **replace** karti hai, merge nahi | Test wali file hatayi, setting main file me daali | Test ki properties file "override" nahi, "badli" hai |
+| Deprecated property ki warning | Spring AI 2.x me `chat.options.model` purana hai | `spring.ai.ollama.chat.model` | Purane tutorials pe bharosa mat karo |
+| `init.*` properties likhi, par koi asar nahi | Sab default values hi thi | Hata di | Pehle docs ki table me default dekho |
+| App start nahi hui | Properties file save nahi thi, Docker Desktop band tha | Save kiya, Docker on kiya | Pehle chhoti cheezein check karo |
+
+### 🧪 Experiment: bina system prompt ke model kaisa hai?
+`ollama run qwen2.5:7b --verbose` (Apple M4, 16 GB): **~21.5 tokens/s** likhta hai, **~108 tokens/s** padhta hai. 256 tokens ka jawab ~12 s me.
+
+Sawal: *"Mera order 1234 abhi tak nahi aaya, kya karu?"*
+
+| Kya hua | |
+|---|---|
+| Hinglish sawal, English jawab | ❌ |
+| Khud ko seller nahi samjha, bola "Contact the Seller" | ❌ |
+| Order id ko tracking number maan liya | ❌ |
+| 6 points ka lamba, generic jawab | ⚠️ |
+| Koi fake order status nahi banaya | ✅ |
+
+💡 Bina system prompt ke model ko pata hi nahi ki wo kaun hai. M1 me isi ka ilaaj kiya.
+
+### 🤖 Claude Code ke baare me
+- Plan mode me Claude sirf plan file edit kar sakta hai. Plan project me chahiye to approve ke baad copy karwao.
+- Chhote steps, aur har step ke baad check (app start, curl, psql). Galtiyan turant pakdi gayi.
+- Claude ne property names jar ki metadata se verify kiye, jo tutorials se zyada pakka hai.
+- Session resume: `claude -c` (latest) ya `claude -r` (list).
+
+### 🎤 Interview me (2 line)
+> Postgres (pgvector) Docker me chalta hai, Spring Boot use khud start karke connect karta hai, aur schema Flyway migrations se versioned hai.
+> LLM Mac pe native Ollama me chalta hai taaki GPU mile, aur Spring AI ka starter `OllamaChatModel` bean khud bana deta hai.
+
+---
+
+## M1 Part 1: Pehli AI chat  (22–28/12/2026)
+
+> Poori experiment tables: `docs/milestones/M1-plan.md` (Step 5, 6, 8). Decisions: ADR-005 se ADR-008.
+
+### 🎯 Ek nazar me (5 sabse bade sabak)
+1. 💡 **Model ke liye sach wahi hai jo prompt me likha hai.** Jo nahi likha, wo uske liye exist hi nahi karta.
+2. 💡 **Examples rules se zyada taakatwar hain.** Model rules padhta hai, par examples ki **nakal** karta hai.
+3. 💡 **Prompt ki ek had hai.** Chhote model pe ek cheez theek karo to doosri bigad jaati hai. Asli ilaaj real data hai (M5).
+4. 💡 **Temperature sirf randomness kam karta hai, galat samajh theek nahi karta.**
+5. 💡 **Temperature 0 bhi 100% same jawab ki guarantee nahi hai**, khaaskar cloud pe.
+
+### 🗺️ Ek request ka safar
+
+```
+Customer: "Hi, aap kaun ho?"
+   │
+   ▼
+POST /api/chat ──► ChatController   (@Valid: khaali ya 2000+ chars → 400)
+   │
+   ▼
+ChatService ──► chatClient.prompt().user(msg).call().content()
+   │
+   ▼
+ChatClient
+   ├─ system prompt = support-system.st
+   │     {storeName} → "Desi Threads", {tone} → "friendly"   (StoreProperties se)
+   ├─ options: temperature 0.2                              (application.properties se)
+   ▼
+OllamaChatModel ──HTTP──► Ollama (localhost:11434, qwen2.5:7b, Mac GPU)
+   │
+   ▼
+"Namaste! Main Guide hu, Desi Threads ka support assistant..."
+   │
+   ▼
+ChatReply {"reply": "..."}       (Ollama band? 2 try ke baad 503 ProblemDetail, ~3 s me)
+```
+
+### 🧩 Spring AI concepts
+
+**`ChatModel` vs `ChatClient`: engine aur steering wheel 🚗**
+- `ChatModel` (jaise `OllamaChatModel`) **engine** hai: `Prompt` lo, `ChatResponse` do. Low-level hai, aur starter ise khud bana deta hai.
+- `ChatClient` **steering wheel aur dashboard** hai: `prompt().user(...).call().content()`. Aage advisors, tools, memory aur structured output sab isi pe lagenge.
+
+**`ChatClient.Builder`: saancha, aur `ChatClient`: bana hua product 🏭**
+- Boot ek `ChatClient.Builder` deta hai jo `@Scope("prototype")` hai, yaani har injection pe naya builder milta hai.
+- Hum `@Bean` method me defaults set karte hain (`defaultSystem`, ...) aur `build()` karte hain.
+- 💡 Bane hue `ChatClient` ke defaults **final** hote hain, aur har `prompt()` unki copy leta hai. Isliye ek singleton bean poore app ke liye safe hai.
+
+**System prompt ek file me 📄 (ADR-005)**
+- `@Value("classpath:prompts/support-system.st") Resource` + `defaultSystem(Resource)`
+- Prompt **content** hai, code nahi. File me padhna aur git diff dekhna aasan hai.
+- ⚠️ `classpath:` sirf `src/main/resources/` ke andar dekhta hai.
+
+**PromptTemplate: shaadi ka card 💌**
+Card ek baar chhapta hai jisme naam ki jagah khaali hoti hai: *"___ aapko aamantrit karte hain"*. Phir har mehmaan ke liye naam bhar dete ho.
+
+Prompt bhi aisa hi saancha hai:
+```text
+You are "Guide", the support assistant for {storeName}.
+```
+```java
+.defaultSystem(system -> system
+        .text(systemPrompt)
+        .param("storeName", storeProperties.name())
+        .param("tone", storeProperties.tone()))
+```
+- Andar `StTemplateRenderer` (StringTemplate) ye kaam karta hai. File ka `.st` extension isi wajah se hai.
+- 💡 Config me naam badlo (`DUKAANDOST_STORE_NAME="Ghar Ka Ghee"`), aur bina code change ke jawab me naya naam aa jaata hai.
+- ⚠️ Variable ki value nahi di? `IllegalStateException: Not all variables were replaced... [ownerName]`. Adhoora prompt model tak nahi jaata (achha hai), par ye galti **pehli chat request** pe 500 banti hai, app start pe nahi, kyunki rendering har request pe hoti hai.
+- ⚠️ Prompt me literal `{ }` nahi likh sakte, kyunki unhe variable maana jaata hai.
+
+**Options (jaise temperature) teen jagah se 🎛️**
+
+| Kahan | Kiske liye | Hamara use |
+|---|---|---|
+| `spring.ai.ollama.chat.temperature` | poore app ka default | ✅ 0.2 (ADR-008) |
+| `ChatClient.Builder#defaultOptions(...)` | us ChatClient ka default | — |
+| `.prompt().options(...)` | sirf ek request | M4.5 evals me kaam aayega |
+
+Neeche wali jagah upar wali ko override karti hai.
+
+**Signature padho, andaaza mat lagao 🔍**
+
+| Method | Leta hai | Lambda chalega? |
+|---|---|---|
+| `defaultSystem(...)` | `Consumer<PromptSystemSpec>` | ✅ haan |
+| `defaultOptions(...)` | `ChatOptions.Builder` | ❌ nahi. Builder object do: `OllamaChatOptions.builder().temperature(...)`, aur `.build()` **mat** karo |
+
+💡 Java lambda sirf **functional interface** ke liye chalta hai, yaani aisa interface jisme ek hi abstract method ho. `ChatOptions.Builder` me kai methods hain, isliye error aata hai: *"is not a functional interface"*.
+
+**Retry: jab Ollama so raha ho 😴 (ADR-006)**
+- Spring AI ke defaults: 10 attempts, 2 s se shuru, har baar x5. Ollama band ho to request **1.5 ghante se zyada** latak sakti thi.
+- Chat ke liye: 2 attempts, phir **503 ~3 s me**.
+- Exceptions:
+  - `TransientAiException`: 5xx, retry ka fayda ho sakta hai.
+  - `NonTransientAiException`: jaise model nahi mila, retry bekaar hai.
+  - `ResourceAccessException`: Ollama tak connection hi nahi.
+
+### 🌐 Spring Boot / web
+- **ProblemDetail (RFC 9457):** errors ka standard JSON (`type`, `title`, `status`, `detail`), `application/problem+json`. `spring.mvc.problemdetails.enabled=true` se Spring ke apne errors bhi isi format me aate hain. ⚠️ Unhandled exception abhi purane `/error` format me jaata hai, ye Part 2 me theek karna hai.
+- **`@ExceptionHandler` controller ke andar** = sirf us controller ke liye. **`@RestControllerAdvice`** = poore app ke liye.
+- **Relaxed binding:** `dukaandost.store.name` ⇄ env var `DUKAANDOST_STORE_NAME`. ⚠️ `-Dspring-boot.run.arguments="--x=Ghar Ka Ghee"` space pe toot jaata hai, sirf "Ghar" pahuncha.
+- **Logs me PII nahi:** sirf latency aur reply ki length log hoti hai, customer ka message nahi.
+
+### ✍️ Prompt engineering: v1 se v3 tak ka safar
+
+**Achhe system prompt ke 6 hisse**
+
+| # | Hissa | Sawal jo khud se poocho |
+|---|---|---|
+| 1 | Role | Naam kya hai? Kis store ke liye kaam karta hai? |
+| 2 | Kya kar sakta hai | Model ke paas **sach me** kya jaankari hai? |
+| 3 | Kya nahi kar sakta, + tab kya bolna hai | Har "nahi" ke saath ek raasta diya? |
+| 4 | Language aur style | Number diya? ("2-3 sentences", "vague" nahi) |
+| 5 | Pakke rules | Jo rokna hai, uska **naam** liya? |
+| 6 | Examples | Kya model inki nakal kare to sahi hoga? |
+
+**Kahani, round by round 🎬**
+
+| Round | Kya badla | Kya hua | 💡 Sabak |
+|---|---|---|---|
+| v1 | 3 line ka generic prompt | Khud ko "Nikita" kaha, "My Orders section" banaya, ek baar Chinese me jawab diya | Pehchaan nahi doge to model khud bana lega |
+| v2 | 6 hisse wala poora prompt | Sahi naam aaya, Chinese band. Par Hinglish sawal ka English jawab, aur "bags nahi bechte" | Jo prompt me nahi, wo exist nahi karta |
+| v3.1 | Bags add kiye, + 3 aur badlaav ek saath | Bags ✅. Baaki ka pata hi nahi chala kisne kya kiya | **Ek baar me ek badlaav** |
+| v3.2 | Sirf English order example hataya | Hinglish theek ✅, par "#12" pe **naam/email maanga** 😱 | Har example ek "khoonta" (anchor) hai |
+| v3.3 | "Never ask personal information" | Naam/email band ✅, par order number abhi bhi maanga | Model rule ko **shabd-dar-shabd** padhta hai |
+| v3.4 | "...and order number" | Order number phir bhi maanga, aur "Hi" wala jawab toot gaya | Ek line badlo, poora prompt hilta hai |
+
+**7 sabak jo har model pe lagte hain (Claude pe bhi)**
+1. **Sach wahi jo prompt me hai.** v1 ne "orders" ka vaada kiya to model ne orders ki baatein bana di.
+2. **"Mat karo" ke saath "ye karo" do.** Raasta nahi doge to model khud bana dega ("contact support", "account me dekho").
+3. **Jo rokna hai, uska naam likho.** "Personal info" me order number nahi aata, model ki nazar me.
+4. **Examples sabse taakatwar hain.** Milta-julta English example Hinglish jawab ko bhi English me khinch raha tha.
+5. **Ek baar me ek badlaav,** warna pata nahi chalega kisne kya kiya.
+6. **Naye sawalon se test karo.** Jin sawalon ke examples hain, unke jawab model shabd-dar-shabd copy karta hai.
+7. **Prompt security boundary nahi hai.** "Doosre customer ka data mat do" prompt me sirf ek extra parat hai. Asli roke code me hoti hai (userId filter, M5).
+
+### 🌡️ Temperature: model kitna "risk" le
+
+**Kya hai?** Har shabd se pehle model ek probability list banata hai:
+```
+"Namaste" ke baad →  "Main" 70%   "Aap" 20%   ...   "mauti" 0.1%
+```
+- **0.0:** hamesha sabse upar wala shabd. Har baar same jawab.
+- **0.7:** kabhi-kabhi doosra number bhi. Natural lagta hai.
+- **1.2:** "mauti" jaise kam probability wale shabd bhi aa jaate hain. Kachra.
+
+**🧪 Experiment: 6 sawal x 2 = 12 jawab, kitni baar cheez invent ki?**
+```
+0.0  │ 0
+0.2  │ █ 1          ← chuna (ADR-008)
+0.4  │ ████ 4       ← pehle ye chuna tha (ADR-007), test pe fail
+0.7  │ ██ 1-2
+1.2  │ ████+ 4+     + bematlab Hinglish
+```
+(Chhota sample hai, to ye numbers mote andaaze hain.)
+
+**💡 Sabse kaam ki baat: temperature kya theek karta hai, kya nahi**
+
+| Low temperature pe gayab ✅ (sampling ki galti) | 0.0 pe bhi rahi ❌ (prompt/model ki galti) |
+|---|---|
+| Nakli raasta ("delivery team", "customer care") | English sawal ka Hinglish jawab |
+| Invented products ("jewelry") | Shaadi wale sawal ka English jawab |
+| "mauti" jaisa kachra | "nahi jaata" jaisa halka toota Hinglish |
+
+0.0 pe galtiyan **har baar ek jaisi** aati hain, isliye unhe pakadna aur test karna aasan hota hai.
+
+⚠️ Sabak: 0.4 bina test ke chun liya tha, aur test pe sabse zyada invention usi pe aaya. **Value chunne se pehle us value pe test karo.**
+
+### 🎲 Temperature 0 pe bhi jawab kyun badal sakta hai?
+
+**Step 1: chunna random nahi hai, ginti me farak hai.**
+Temperature 0 pe model hamesha top token chunta hai. Lekin agar probability **calculate** karne me hi farak aa jaaye, to "top" token badal sakta hai.
+
+**Step 2: computer pe `(a + b) + c` ≠ `a + (b + c)`.**
+GPU ke numbers ki precision seemit hoti hai. Maan lo sirf 3 digit rakh sakte hain:
+```
+(1000 + 0.4) + 0.4  →  1000 + 0.4  →  1000    (0.4 do baar round off ho gaya)
+1000 + (0.4 + 0.4)  →  1000 + 0.8  →  1001
+```
+Same numbers, alag order, alag jawab!
+
+**Step 3: batching order badal deti hai.**
+Cloud pe ek GPU ek saath kai users ki requests chalata hai. Aapki request kabhi 8 ke batch me jaati hai, kabhi 64 ke. Batch size badla, to GPU calculation ko alag tukdon me baantta hai, aur jodne ka order badal jaata hai.
+
+**Step 4: chhota farak, bada asar.**
+```
+"Main"  : 0.41237
+"Aapka" : 0.41236      ← sirf 0.00001 ka farak
+```
+Ek baar "Main" jeetega, ek baar "Aapka". Aur LLM ek-ek token likhta hai, to ek token badla to **aage ka poora jawab** alag raaste pe chala jaata hai. Chauraahe pe ek galat mod jaisa.
+
+**Aur wajahein:** alag servers ya GPU, MoE (Mixture-of-Experts) routing, speed optimizations. "Batch-invariant kernels" iska ilaaj hai, par slow hai.
+
+**Hamare Mac pe same kyun aaya?** Batch size hamesha 1, same hardware, same order.
+
+> 💡 **Temperature 0 randomness kam karta hai, determinism ki guarantee nahi deta.**
+> Isliye M4.5 evals me exact string match nahi karna, properties check karni hain: store ka naam hai, koi phone number nahi hai, language sahi hai.
+
+### 🟣 Claude corner (M7 me kaam aayega)
+- Upar ka saara prompt engineering Claude pe bhi lagta hai. Anthropic ki guide: platform.claude.com/docs → Prompt engineering → **"Prompting best practices"** (saaf instructions, examples, XML tags se structure, role).
+- ⚠️ **Claude ke naye models pe `temperature`, `top_p`, `top_k` bhejoge to 400 error.**
+  - API version `2026-10-21` me ye parameters hata diye gaye.
+  - Purane API versions me bhi Claude 4.7 aur baad ke models pe non-default value 400 deti hai.
+  - Anthropic ka kehna: inhe hatao aur behaviour **prompt** se control karo.
+  - Source: platform.claude.com/docs → "Model deprecations" → "API parameter deprecations" (28/12/2026 ko dekha).
+- **Hamare liye matlab:** `temperature=0.2` sirf Ollama ki property hai. M7 me Claude add karte waqt temperature set **mat** karna, aur check karna ki Spring AI ka Anthropic integration khud koi default to nahi bhej raha. Claude pe consistency prompt aur evals se aayegi.
+- Claude ke internals (weights, training) public nahi hain. Is project se Claude ke **saath kaam karna** seekhenge: API, prompting, tools, evals.
+
+### 🐛 Bug ki kahaniyan
+
+| Kya dikha | Asli wajah | Fix | 💡 Seekh |
+|---|---|---|---|
+| Poora project IntelliJ me laal | IntelliJ 2025.2 Maven wrapper 3.10.3 ke saath import nahi kar pata (Guice `ArtifactHandlerManager`) | Maven home = "Bundled (Maven 3)" | Error ka asli log padho (`idea.log`) |
+| `.systemPrompt()` method nahi mila | Aisa method hai hi nahi | `defaultSystem(...)` | Autocomplete aur javadoc pehle dekho |
+| Ollama band, par 503 nahi, request latki rahi | Spring AI ka default retry (10 attempts, x5) | `spring.ai.retry.*` chhota kiya | Defaults interactive app ke liye nahi bane |
+| Naya prompt asar hi nahi kar raha | File root ke `prompts/` me thi, aur config wire nahi tha | `src/main/resources/prompts/` + `defaultSystem(Resource)` | classpath = `src/main/resources` |
+| "not a functional interface" | `defaultOptions` ko lambda diya | Builder object diya / property use ki | Signature padho |
+| 0.4 pe sabse zyada invention | Bina test ke value chuni | 0.2 pe test karke chuni (ADR-008) | Pehle test, phir faisla |
+
+### 🧠 Khud se pucho (jawab chhupe hain, pehle socho)
+
+<details><summary>1. Singleton <code>ChatClient</code> kai threads me ek saath safe kyun hai?</summary>
+Build hone ke baad uske defaults final hote hain, aur har <code>prompt()</code> unki copy leta hai. Koi shared state badalta nahi.
+</details>
+
+<details><summary>2. Prompt me <code>{ownerName}</code> hai par value nahi di. Kab aur kya error aayega?</summary>
+App start pe nahi, pehli chat request pe: <code>IllegalStateException: Not all variables were replaced</code>, jo 500 ban jaata hai. Rendering har request pe hoti hai.
+</details>
+
+<details><summary>3. Model ne "bags nahi bechte" kyun bola, jabki DB me bag hai?</summary>
+Model DB nahi dekhta, sirf prompt dekhta hai. Prompt ki category list me accessories nahi thi.
+</details>
+
+<details><summary>4. Temperature 0.0 kar diya, phir bhi English sawal ka Hinglish jawab. Kyun?</summary>
+Ye sampling ki galti nahi, prompt/model ki galti hai. Temperature sirf randomness hatata hai, galat samajh nahi.
+</details>
+
+<details><summary>5. Claude pe consistency chahiye, par temperature nahi bhej sakte. Kya karoge?</summary>
+Saaf prompt aur examples, aur evals jo exact string nahi balki properties check karein.
+</details>
+
+<details><summary>6. "Doosre customer ka data mat do" prompt me likh diya. Kaafi hai?</summary>
+Nahi. Prompt ko manaya ja sakta hai. Asli roke code me honi chahiye: har query customer ke userId se filter (M5).
+</details>
+
+### 🤖 Claude Code ke baare me
+- Claude ne Spring AI ke signatures aur property names **jar khol ke** verify kiye (jaise `defaultOptions` builder leta hai, `options.temperature` deprecated hai).
+- Learning mode me Claude ne prompt aur PromptTemplate ka code tabhi likha jab maine saaf bola, aur use plan me "exception" ke roop me note kiya.
+- Prompt testing ko script kar diya (6 sawal x 2, app start/stop), to har round ka comparison jaldi aur ek hi tareeke se hua.
+- Lamba session = dhima aur mehenga. Naya hissa (jaise Part 2) naye session me, context files se (`M1-plan.md`, `decisions.md`).
+
+### 🎤 Interview me (2 line)
+> Spring AI ka `ChatClient` ek singleton bean hai. Uska system prompt classpath ki `.st` StringTemplate file se aata hai, store ka naam aur tone config se `param(...)` ke through bharte hain, aur Ollama down ho to fail-fast retry ke baad 503 ProblemDetail milta hai.
+> Prompt ko examples aur saaf limits se ground kiya, ek-ek badlaav karke naye sawalon pe test kiya, aur temperature experiment se dikhaya ki low temperature sampling wali galtiyan hatata hai par prompt wali nahi, aur temperature 0 bhi cloud pe determinism ki guarantee nahi deta.
