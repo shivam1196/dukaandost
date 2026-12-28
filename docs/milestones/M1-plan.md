@@ -39,7 +39,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Seekh: variables har request pe render hote hain, isliye ye galti startup pe nahi, pehli chat request pe 500 banti hai (startup pe pakadna ho to bean banate waqt ek baar render karke check; Part 2 error handling ke saath socho)
   - Seekh: `-Dspring-boot.run.arguments="--x=Ghar Ka Ghee"` space pe toot jaata hai (sirf "Ghar" pahuncha); env var `DUKAANDOST_STORE_NAME` (relaxed binding) se poora naam aaya
 - 🔄 Step 8 (user), 28/12/2026: temperature experiment chal gaya (results neeche). Temperature `spring.ai.ollama.chat.temperature` property se (code me `defaultOptions` try kiya, lambda se compile error: `ChatOptions.Builder` functional interface nahi, builder object chahiye; phir property wala raasta chuna). Runs env var `SPRING_AI_OLLAMA_CHAT_TEMPERATURE` se.
-  - Baaki (user): `application.properties` me final temperature chunna (✅ 0.4, ADR-007), learnings.md me nateeja apne shabdon me, ADR-007 (support chat ke liye low temperature) draft karna ya Claude se karwana
+  - Baaki (user): `application.properties` me final temperature chunna (✅ 0.2, ADR-008; 0.4 wala ADR-007 superseded), learnings.md me nateeja apne shabdon me, ADR-007 (support chat ke liye low temperature) draft karna ya Claude se karwana
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
 Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"
@@ -105,6 +105,8 @@ Seekh:
 - 0.0 pe bhi rahi galtiyan (prompt/model wali, ab har baar same, to pakadna/test karna aasan): English sawal → Hinglish ("#12"), shaadi → English, "nahi jaata"
 - v3 ki known limitations me se refund wala order number / nakli raasta asal me default temperature (~0.8) ki wajah se tha
 - 0.4 (ADR-007 ke liye baad me test): Hi / order / bags theek; par refund pe "customer care se contact" / "order details se contact", "#12" ek baar English + "check on the platform", shaadi pe dono baar "jewelry" → invention 0.0 se zyada, 0.7 jaisa
+- 0.2: Hi / order / bags theek; "#12" run 1 me sahi English jawab (pehli baar); refund run 1 toota + "account se check" (invent), run 2 saaf; shaadi English par invention nahi. 12 me 1 invention
+- Invention count (12 jawab me): 0.0 → 0, 0.2 → 1, 0.4 → 4, 0.7 → 1-2, 1.2 → 4+ (chhota sample, mote andaaze)
 - Support bot ke liye 0.0–0.3 sahi range (0.0 ka nuksaan: har customer ko same, thoda robotic jawab)
 - Note: 0.0 pe same jawab sirf local Ollama (batch size 1) ka nateeja. Cloud API pe GPU batching se floating point jodne ka order badalta hai, to temperature 0 pe bhi jawab badal sakta hai. M4.5 evals me exact string match nahi, properties check karo (naam hai, phone nahi, language sahi)
 

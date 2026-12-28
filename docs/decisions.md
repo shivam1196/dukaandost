@@ -69,9 +69,18 @@
 - **Kyun:** Chat me customer jawab ka intezaar kar raha hai; ghanton latakne se behtar hai jaldi saaf error dena, aur server threads bhi nahi atakte. Ek retry chhote glitch sambhal leta hai, jo (c) me nahi hota. Trade-off: Ollama 5-10 s ke liye atka ho (jaise model load) to pehle default retry khud theek kar deta, ab user ko error milega. Ye setting poore app pe lagti hai: aage koi background job (jahan intezaar theek hai) aaye to use alag retry chahiye hoga, tab ye decision dobara dekhna.
 
 ## ADR-007: Support chat ke liye temperature 0.4
+- **Status:** Superseded by ADR-008 (2026-12-28)
 - **Date:** 2026-12-28
 - **Milestone:** M1
 - **Context:** Ollama ka default temperature ~0.8 hai. M1 Step 8 me v3 prompt ke saath wahi 6 sawal 0.0 / 0.7 / 1.2 pe chalaye (details `docs/milestones/M1-plan.md`, "Step 8"). 0.0 pe dono runs bilkul same aur koi invention nahi; 0.7 pe kabhi-kabhi order number maanga; 1.2 pe nakli raaste ("delivery team", "refund team"), invented products aur bematlab Hinglish.
 - **Options:** (a) 0.0: sabse consistent, par har customer ko bilkul same, robotic jawab, (b) 0.2–0.4: kam randomness, thoda natural jawab, (c) 0.7 / default ~0.8: natural, par invention aur order number maangna dikha
 - **Decision:** (b), `spring.ai.ollama.chat.temperature=0.4`. Poore app ka default model option hai (property se, code me nahi).
 - **Kyun:** Support bot ka kaam sahi aur bharosemand jawab dena hai, creative hona nahi; phir bhi jawab thoda natural lage, isliye 0.0 nahi. Trade-off: 0.4 pe test (wahi 6 sawal x 2) me invention 0.0 se zyada dikha: refund pe "customer care se contact" / "order details se contact", "#12" pe "check on the platform", shaadi pe dono baar "jewelry". Yaani 0.4 pe nakli raaste aur products wapas aate hain (0.7 jaisa). Ye risk jaan ke 0.4 chuna; M4.5 evals me 0.0 / 0.2 ke saath compare karke dobara dekhna. Temperature determinism ki guarantee nahi hai (cloud API pe GPU batching se 0 pe bhi jawab badal sakta hai), isliye tests exact string pe nahi, properties pe check karein. Aage evals jaise kaam ko alag temperature chahiye to request-level `options(...)` se denge.
+
+## ADR-008: Support chat ke liye temperature 0.2 (supersedes ADR-007)
+- **Date:** 2026-12-28
+- **Milestone:** M1
+- **Context:** ADR-007 me 0.4 chuna tha. Uske baad 0.4 aur 0.2 dono pe wahi 6 sawal x 2 chalaye (details `docs/milestones/M1-plan.md`, "Step 8"). 12 jawab me invention (nakli raasta ya product): 0.0 → 0, 0.2 → 1 (refund pe "account se check"), 0.4 → 4 ("platform", "customer care", jewelry x2), 0.7 → 1-2, 1.2 → 4+.
+- **Options:** (a) 0.0, (b) 0.2, (c) 0.4 rehne do
+- **Decision:** (b), `spring.ai.ollama.chat.temperature=0.2`.
+- **Kyun:** 0.2 lagbhag 0.0 jitna safe hai aur jawab thoda natural; English "#12" sawal ka sahi English jawab sirf 0.2 pe aaya. 0.4 pe invention saaf taur pe zyada tha, aur support me "customer care se contact karein" jaisa nakli raasta asli nuksaan hai. Trade-off: 0.0 se thoda zyada risk (12 me 1 invention). Har temperature pe sirf 12 jawab dekhe, to ye mote andaaze hain; M4.5 evals me zyada sawalon ke saath dobara dekhna.
