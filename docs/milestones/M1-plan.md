@@ -29,11 +29,11 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - `spring.ai.retry.*` chhota kiya: default retry (10 attempts, backoff x5) Ollama band hone pe request ~1.5 ghanta latka deta. Ab 503 ~3 s me. → ADR-006 (decisions.md)
   - `spring.mvc.problemdetails.enabled=true`: Spring ke errors bhi RFC 9457 ProblemDetail format me
 - ✅ Step 5: curl se v1 prompt test kiya (neeche observations)
-- 🔄 Step 6 (user), 28/12/2026: system prompt v2 ban gaya, `src/main/resources/prompts/support-system.st` me, aur `@Value("classpath:...") Resource` + `defaultSystem(Resource)` se wire ho gaya. v2 tested (neeche observations).
+- ✅ Step 6 (user), 28/12/2026: system prompt v2 → v3 (4 rounds), `src/main/resources/prompts/support-system.st` me, `@Value("classpath:...") Resource` + `defaultSystem(Resource)` se wired. Observations aur known limitations neeche. Iteration yahin roka: `qwen2.5:7b` ki limit pe pahunch gaye (ek fix, doosri cheez bigadti hai).
   - Is ek baar ke liye CLAUDE.md rule ka exception tha: v2 ka draft Claude ne chat me likha, user ne apne badlaav ke saath file me type kiya.
-  - Chhote cleanup baaki: config me purana `CHAT_SYSTEM_PROMPT` constant hatana hai (ab use nahi hota), `@Value(...)Resource` ke beech space.
-- ⏭️ **Agla: v3 (user):** ek baar me ek hi badlaav, har badlaav ke baad wahi 6 sawal dobara. Order: 1) language, 2) accessories category, 3) refund wala jhootha vaada
-- Phir step 7 (PromptTemplate, `{storeName}`), 8 (temperature)
+  - Chhote cleanup baaki: config me purana `CHAT_SYSTEM_PROMPT` constant hatana hai (ab use nahi hota), `@Value(...)Resource` ke beech space. Prompt me language rules do jagah hain (Role ke neeche + `# Language and style`).
+- ⏭️ **Agla: Step 7:** PromptTemplate concept (Claude samjhayega), phir `{storeName}`/`{tone}` config se (user)
+- Phir step 8 (temperature): wahi 6 sawal 0.0 / 0.7 / 1.2 pe; dekhna ki toota Hinglish / ulti language kam hoti hai ya nahi
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
 Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"
@@ -63,6 +63,26 @@ Sawal (har ek 2 baar): v1 wale 3, aur 3 naye jinke examples prompt me nahi hain:
 - ❌ Jo prompt me nahi likha, model ke liye exist nahi karta: accessories list me nahi thi, to "bags nahi bechte" bol diya
 - ⚠️ Do rules ka takraav: "ask one short question" + "can't check orders" milke "order number do, main madad karunga" ban gaya (vaada jo pura nahi ho sakta)
 - 💡 Example wale sawal shabd-dar-shabd copy hote hain; asli test naye sawalon se hota hai
+
+### Step 6: v3 rounds (28/12/2026, har round me wahi 6 sawal x 2)
+| Round | Badlaav | Kya hua |
+|---|---|---|
+| v3.1 | accessories (bags) add; language rules Role ke neeche copy; "examples ki language copy mat karo" rule; naya Hinglish example (oracle stock price) | ✅ bags "Yes". ❌ "Mera order kahan hai?" ab bhi English (English order example ka copy). Refund pe "contact our support team" (nakli raasta). Shaadi pe sherwani, lehenga, jewelry invent. Ek saath kai badlaav, to kiska kya asar, pata nahi chala |
+| v3.2 | sirf English example "Where is my order #12?" hataya | ✅ "Mera order kahan hai?" Hinglish me. ❌ "#12" ka anchor gaya: "order number do", ek baar **naam/email maanga** (privacy). Refund pe "account mein jaakar dekho" |
+| v3.3 | clarify rule sirf products tak; "Never ask customer their personal information" | ✅ naam/email maangna band. ⚠️ order number ab bhi maanga (model ise personal info nahi maanta). Refund pe "account / customer support" wapas |
+| v3.4 | rule me "and order number" add | ⚠️ refund pe ab bhi "order number de sakte ho" (dono baar). ❌ English "#12" sawal ka Hinglish jawab; "Hi" wala jawab toota ("mauti madad", "madad kyun chahiye") jabki wo hissa badla hi nahi. ✅ shaadi pe invention nahi (par English) |
+
+Seekh:
+- Milta-julta example language bhi tay karta hai; har example ek anchor hai, hatao to wo case bhatakta hai
+- Model rule ko shabd-dar-shabd padhta hai: jo rokna hai uska naam likho ("personal info" me order number nahi aata)
+- Ek line badalne se poora prompt hilta hai; prompt lines alag-alag switch nahi hain
+- Rule likhne se model ki "support assistant" wali aadat ("order number do", "account/support dekho") poori nahi tootti
+- Kuch galtiyan prompt se nahi, sampling se hain (Ollama default temperature ~0.8) → step 8
+
+**Known limitations (v3 final, M5 tools/real data se theek honge):**
+- Refund pe order number maangta hai aur "account / support" jaisa nakli raasta batata hai
+- Language kabhi ulti ho jaati hai (English sawal → Hinglish), Hinglish kabhi toota
+- Khule sawal (shaadi) ka jawab English me
 
 - **Part 2 ke liye note kiya:** `@RestControllerAdvice` me Spring AI ke exceptions: `NonTransientAiException` (jaise model nahi mila, abhi 500 deta hai) → 502/503, `TransientAiException` → 503. Unhandled 500 abhi purane Boot format me aata hai, ProblemDetail me nahi.
 
