@@ -24,13 +24,13 @@ Customer ek chat window me sawal pooche aur AI "DukaanDost" ki tone me jawab de,
 - Policies (M4 me)
 
 ## Acceptance criteria
-- [ ] "Hi, aap kaun ho?" pe jawab me store ka naam aata hai
-- [ ] Streaming endpoint browser me word-by-word dikhta hai
-- [ ] "Mera order kahan hai?" pe AI **jhooth nahi bolta**, balki kehta hai ki abhi order check nahi kar sakta
-- [ ] Store name config me badlo to jawab me naya naam aaye (bina code change ke)
-- [ ] Ek test jisme `ChatModel` mock ho aur controller ka flow check ho
-- [ ] Streaming ke beech browser tab band karo, to server pe generation ruk jaaye (logs me dikhe) (AI#22)
-- [ ] Har request ka time-to-first-token (TTFT) log ho (AI#7)
+- [x] "Hi, aap kaun ho?" pe jawab me store ka naam aata hai
+- [x] Streaming endpoint browser me word-by-word dikhta hai
+- [x] "Mera order kahan hai?" pe AI **jhooth nahi bolta**, balki kehta hai ki abhi order check nahi kar sakta
+- [x] Store name config me badlo to jawab me naya naam aaye (bina code change ke)
+- [x] Ek test jisme `ChatModel` mock ho aur controller ka flow check ho
+- [x] Streaming ke beech browser tab band karo, to server pe generation ruk jaaye (logs me dikhe) (AI#22)
+- [x] Har request ka time-to-first-token (TTFT) log ho (AI#7)
 
 ## Interview angle
 - Request aane se first token tak kya-kya hota hai? Apne shabdon me `learnings.md` me likho (Inf#1)
@@ -61,8 +61,8 @@ Customer ek chat window me sawal pooche aur AI "DukaanDost" ki tone me jawab de,
 > "docs/milestones/M1-basic-chat.md padho. Pehle mujhe ChatClient ka concept samjhao, code mat likhna. Phir 'Claude likhega' wale hisse ka plan do."
 
 ## Done hone ke baad
-- [ ] Saare tests pass
+- [x] Saare tests pass
 - [ ] Diff khud padha
 - [ ] `git tag m1`
-- [ ] `learnings.md` updated (experiments ke results ke saath)
+- [x] `learnings.md` updated (experiments ke results ke saath) (Claude draft; apne shabdon me likhna baaki)
 - [ ] `ROADMAP.md` me `[x]`

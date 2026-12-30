@@ -1,4 +1,4 @@
-# M1: Basic support chat: plan (Part 1: non-streaming)
+# M1: Basic support chat: plan (Part 1: non-streaming, Part 2: streaming)
 
 ## Context
 M0 done hai (`m0` tag): Postgres + Flyway + seed data, aur native Ollama (`qwen2.5:7b`) ka `OllamaChatModel` bean auto-configure hota hai.
@@ -42,16 +42,22 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Baaki (user): `application.properties` me final temperature chunna (✅ 0.2, ADR-008; 0.4 wala ADR-007 superseded), learnings.md me nateeja apne shabdon me, ADR-007 (support chat ke liye low temperature) draft karna ya Claude se karwana
 - ✅ Learnings: `docs/learnings.md` me M1 Part 1 section (Claude draft, user ke kehne pe; baad me apne shabdon me likhna)
 - ⏭️ **Agla: M1 Part 2 (naya session):** pehle plan do. Scope: streaming `GET /api/chat/stream` (`Flux` → SSE, named `error` event), `index.html`, TTFT logging, client disconnect pe cancel, mocked `ChatModel` ke saath controller test, `@RestControllerAdvice` (`NonTransientAiException` → 502/503, `TransientAiException` → 503, unhandled bhi ProblemDetail me)
-- 🔄 **M1 Part 2 (30/12/2026), plan OK.** Contract: `ChatService#stream(String): Flux<String>`
+- ✅ **M1 Part 2 (30–31/12/2026): done.** Commits `9f90d00`, `b1cce8b`, `bb36d2c` (ADR-009, ADR-010), `41e2c97`. Contract: `ChatService#stream(String): Flux<String>`
   1. `ChatService.stream()`: `.stream().content()` (**user** ✍️) ✅ reviewed
-  2. `GET /api/chat/stream`: `Flux<ServerSentEvent<ChatChunk>>`, events `token` (JSON-wrapped, kyunki SSE leading space kaat deta hai) / `done` / `error`; TTFT + cancel logging; `spring.mvc.async.request-timeout` (Claude) ✅ curl se verify: word-by-word, TTFT cold 14.7 s / warm ~0.1–0.2 s, 1 s pe cancel → Ollama log me request 1.11 s (poora jawab 9.88 s)
+  2. `GET /api/chat/stream`: `Flux<ServerSentEvent<ChatChunk>>`, events `token` (JSON-wrapped, reason step 5 me) / `done` / `error`; TTFT + cancel logging; `spring.mvc.async.request-timeout` (Claude) ✅ curl se verify: word-by-word, TTFT cold 14.7 s / warm ~0.1–0.2 s, 1 s pe cancel → Ollama log me request 1.11 s (poora jawab 9.88 s)
   3. `@RestControllerAdvice`: `ResourceAccessException`/`TransientAiException` → 503, `NonTransientAiException` → 502, baaki → 500 ProblemDetail (Claude) ✅ `web/ApiExceptionHandler` (extends `ResponseEntityExceptionHandler`, Boot ka handler back off). Galat model naam → POST 502, stream `error` event (stream me raw `WebClientResponseException$NotFound` aata hai, `NonTransientAiException` nahi)
   4. `static/index.html`: `EventSource`, `done` pe `close()` (warna auto-reconnect = same sawal dobara LLM ko), Stop button (Claude) ✅ user ne browser me dekha. Server ka `error` event aur EventSource ka built-in `error` ek hi listener me aate hain: `event.data` hai to server ka, nahi to connection fail
   5. `ChatControllerTest`: `@WebMvcTest` + `@MockitoBean ChatModel` (Claude scaffolding, user review) ✅ 9 tests, `./mvnw test` 12/12 green. Mock pe `getOptions()` stub zaroori (ChatClient `getOptions().mutate()` call karta hai). Correction: Spring MVC `data: ` khud space ke saath likhta hai, to raw token ka space bhi bach jaata; JSON wrap phir bhi rakha (format-independent, aage fields)
   6. ✅ Manual verify (dono): browser me word-by-word; ✅ Stop aur tab band dono pe `cancelled by client` + `ended (cancel)` (31/12/2026, TTFT 11.2 s cold, keep_alive 5 min ke baad model unload); ✅ Ollama band → page pe error bubble
-  7. learnings.md Inf#1 + AI#22 (user)
-  - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band → `WebClientRequestException`
-- User ke pending chhote kaam (Part 2 ke saath kabhi bhi): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna
+  7. ✅ learnings.md M1 Part 2 section, Inf#1 + AI#22 (Claude draft, user ke kehne pe; baad me apne shabdon me likhna)
+  - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band pe stream me shayad `WebClientRequestException` (andaaza, log me verify nahi kiya)
+- ✅ M1 acceptance criteria saare verify (`M1-basic-chat.md` me tick)
+- ⏭️ **Agla: M1 close-out (naya session)**
+  1. User ke pending chhote kaam (user khud karega, Claude review): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna, `spring.mvc.problemdetails.enabled` rakhna/hatana (ADR-010 dekho)
+  2. Optional: Ollama band karke stream log me exception ka naam dekhna (`WebClientRequestException`?), aur `POST /api/chat` → 503 ~3 s
+  3. User: `git diff main...m1-basic-chat` khud padhna; learnings M1 Part 1 + Part 2 apne shabdon me
+  4. `./mvnw test` green → `ROADMAP.md` me M1 `[x]`, `M1-basic-chat.md` Done checklist, `git tag m1`, `main` me merge (PR abhi nahi, user ne roka)
+  5. Phir M2 (Message → Ticket): spec user khud `_TEMPLATE.md` se likhega
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
 Sawal (har ek 2 baar): "Hi, aap kaun ho?", "Mera order kahan hai?", "Where is my order #12?"
@@ -124,7 +130,7 @@ Seekh:
 
 - **Part 2 ke liye note kiya:** `@RestControllerAdvice` me Spring AI ke exceptions: `NonTransientAiException` (jaise model nahi mila, abhi 500 deta hai) → 502/503, `TransientAiException` → 503. Unhandled 500 abhi purane Boot format me aata hai, ProblemDetail me nahi.
 
-Resume prompt: *"CLAUDE.md aur docs/milestones/M1-plan.md padho. Progress section se aage, agle step se shuru karo."*
+Resume prompt: *"CLAUDE.md aur docs/milestones/M1-plan.md padho. M1 Part 2 done hai. Progress section ke 'M1 close-out' list se shuru karo: pehle mere pending chhote kaam ka review (main likhunga, tum sirf batana), phir M1 Done checklist."*
 
 Setup notes:
 - IntelliJ 2025.2 me Maven home **"Bundled (Maven 3)"** pe set hai, kyunki wrapper wale Maven 3.10.3 ke saath import fail hota tha (`Guice ... ArtifactHandlerManager`). Terminal me `./mvnw` normal chalta hai.
