@@ -63,6 +63,6 @@ Customer ek chat window me sawal pooche aur AI "DukaanDost" ki tone me jawab de,
 ## Done hone ke baad
 - [x] Saare tests pass
 - [ ] Diff khud padha
-- [ ] `git tag m1`
+- [x] `git tag m1`
 - [x] `learnings.md` updated (experiments ke results ke saath) (Claude draft; apne shabdon me likhna baaki)
-- [ ] `ROADMAP.md` me `[x]`
+- [x] `ROADMAP.md` me `[x]`

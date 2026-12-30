@@ -53,10 +53,10 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band pe stream me shayad `WebClientRequestException` (andaaza, log me verify nahi kiya)
 - ✅ M1 acceptance criteria saare verify (`M1-basic-chat.md` me tick)
 - ⏭️ **Agla: M1 close-out (naya session)**
-  1. ✅ Trivial cleanup (Claude, 31/12/2026, naye "trivial khud karo" rule se): `CHAT_SYSTEM_PROMPT` hataya, `@Value(...) Resource` space, `ChatService` formatting, `spring.mvc.problemdetails.enabled` hataya (ADR-010). User ke baaki: prompt me duplicate language rules (prompt text = user ka), Step 7 ki lambda lines khud type karna
+  1. ✅ Trivial cleanup (Claude, 31/12/2026, naye "trivial khud karo" rule se): `CHAT_SYSTEM_PROMPT` hataya, `@Value(...) Resource` space, `ChatService` formatting, `spring.mvc.problemdetails.enabled` hataya (ADR-010). User ne bhi kiya: lambda lines retype (same result), duplicate language rules hataye (`ca82d29`, Role wale hataye, `# Language and style` rakha; 6-sawal behaviour check nahi chala)
   2. Optional: Ollama band karke stream log me exception ka naam dekhna (`WebClientRequestException`?), aur `POST /api/chat` → 503 ~3 s
   3. User: `git diff main...m1-basic-chat` khud padhna; learnings M1 Part 1 + Part 2 apne shabdon me
-  4. `./mvnw test` green → `ROADMAP.md` me M1 `[x]`, `M1-basic-chat.md` Done checklist, `git tag m1`, `main` me merge (PR abhi nahi, user ne roka)
+  4. ✅ (31/12/2026, 12/12 green, `m1` tag; merge user karega) `./mvnw test` green → `ROADMAP.md` me M1 `[x]`, `M1-basic-chat.md` Done checklist, `git tag m1`, `main` me merge (PR abhi nahi, user ne roka)
   5. Phir M2 (Message → Ticket): spec user khud `_TEMPLATE.md` se likhega
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)

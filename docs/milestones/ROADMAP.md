@@ -11,7 +11,7 @@ Spec file sirf M0 aur M1 ki ready hai. Baaki milestones ka spec **aap khud** `_T
 | | # | Milestone | Main concept | Interview / Exam | Spec |
 |---|---|---|---|---|---|
 | [x] | M0 | Setup: project, Docker, fake store data | Project structure, Claude Code workflow | CCA 3.4 | `M0-setup.md` ✅ |
-| [ ] | M1 | Basic support chat + streaming | `ChatClient`, system prompt, streaming | AI#7, AI#22, Inf#1, Inf#2 | `M1-basic-chat.md` ✅ |
+| [x] | M1 | Basic support chat + streaming | `ChatClient`, system prompt, streaming | AI#7, AI#22, Inf#1, Inf#2 | `M1-basic-chat.md` ✅ |
 | [ ] | M2 | Message → Ticket | Structured output, schema design, validation-retry | AI#13, CCA 4.2, 4.3, 4.4 | aap likhoge |
 | [ ] | M3 | Conversation memory + PII redaction | Advisors, `ChatMemory`, summarization, case facts | AI#12, AI#18, CCA 5.1 | aap likhoge |
 | [ ] | M4 | Policy Q&A + hybrid search + reranker | RAG, ETL, PGVector, full-text search | AI#2, AI#3, AI#4, AI#5, AI#14 | aap likhoge |
