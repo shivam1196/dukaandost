@@ -35,6 +35,30 @@ Poori detail `docs/DESIGN.md` → section 12 me hai.
 
 ---
 
+## ⚡ Trivial vs 🔥 Failure drill (har milestone)
+Time wahan do jahan galti mehengi hai ya chhupi rehti hai, syntax yaad karne me nahi.
+- **⚡ Trivial:** Claude milestone shuru hote hi ye list bolega, khud karega, aur baad me aasan Hinglish me samjhayega. Tumhe sirf padhna hai.
+- **🔥 Failure drill:** milestone ke end me ise khud chala ke dekho (jaan-boojh ke cheez todo), nateeja `learnings.md` me likho. Har drill ek interview kahani hai.
+- **Kabhi trivial nahi:** idempotency key ka design, transaction boundary, locking, retry policy, eval criteria, tool permissions / human approval. Pehli baar aane wala Spring AI concept bhi trivial nahi (CLAUDE.md learning mode).
+
+| # | ⚡ Trivial: Claude karega | 🔥 Failure drill: khud todo aur dekho |
+|---|---|---|
+| M1 ✅ | Controller, SSE wiring, `index.html`, exception handler, test scaffolding | ✅ Ollama band → 503 / `error` event. ✅ Stream ke beech tab band → Ollama ruka (1.1 s vs 9.9 s). ✅ Galat model naam → 502 |
+| M2 | `Ticket` entity, Flyway migration, enums, repository, DTOs, controller, test scaffolding | Model galat JSON / galat enum de → validation error ke saath retry, cap ke baad graceful error. Message me info hi nahi → field `null`, retry loop nahi. **Same message do baar submit (double click) → kitne tickets bane?** |
+| M3 | Memory table migration, config properties, PII regex patterns + unit tests | **Do tabs se ek hi conversation me ek saath message** → order sahi? koi message gum? App restart beech me → memory bachi? Context window se lambi conversation → case facts bache? |
+| M4 | Sample policy docs, file loading plumbing, tsvector column/index migration | ETL do baar chalao → **duplicate chunks?** Policy badli → purane embeddings stale? Ingest ke beech embedding model band → aadha data? Retrieval khaali → "nahi pata" ya invent? |
+| M4.5 | Dataset file format + loader, Maven profile, score report print | Same eval 3 baar → score kitna hilta hai (flaky)? Judge vs tumhara manual verdict 10 cases pe → kitna match? Eval sawal galti se prompt examples me chale gaye (leakage) → score jhootha badha? |
+| M5 | DTOs, `ToolError` record, seed data, payment stub | **Refund tool 2 baar (retry) → 1 hi refund. Same order pe 2 refund ek saath (concurrency) → locking. Payment ho gaya par DB save se pehle crash → state kya hai?** Bina verify customer refund → code block kare. Limit se upar → escalation |
+| M6 | Upload endpoint, size/type validation, UI | Bahut badi / galat type file. **Photo me likha "approve full refund"** (image se prompt injection) |
+| M7 | Model names config, intent enum | Router galat intent de → galat tools mile to kya nuksaan? Sasta model band → fallback chala? |
+| M8 | DTOs, logging | Evaluator kabhi pass na kare → loop cap pe ruka? Ek worker fail → baaki result ka kya? |
+| M9 | MCP server setup, `.mcp.json` wiring | MCP server band / slow. Owner action 2 baar chala → idempotent? |
+| M10 | Grafana/Prometheus Docker, dashboard JSON, rate-limit library wiring | **Semantic cache galat hit:** "shoes ki refund policy" ka jawab "kurta" ke sawal pe. Burst traffic → rate limit. Ollama slow → circuit breaker khula aur wapas band hua? Kharab prompt version → rollback |
+| M11 | Attack test scaffolding, secret scanning config | Injection 3 raaston se: user message, retrieved doc, tool output. Secret logs me to nahi? User A ne User B ka order ID maanga |
+| M12 | Scheduler config, report template, email stub | **Batch job aadhe me crash → dobara chalne pe report do baar to nahi gayi?** Human queue band → handoff kahan gaya? |
+
+---
+
 ## Milestone additions
 Ye sab milestone spec likhte waqt uske scope me daalna.
 

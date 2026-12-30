@@ -34,6 +34,8 @@ Main Spring AI pehli baar seekh raha hu.
 - Chhote steps me kaam karo. Har step ke baad batao ki kya badla.
 - Kaam "done" tab hai jab acceptance criteria ke tests `./mvnw test` me pass hon.
 - Koi design decision lo to `docs/decisions.md` me entry add karne ka suggestion do.
+- **Trivial kaam pehle hi bolo aur khud karo** (boilerplate, config, wiring, syntax, formatting, CRUD, cleanup): milestone/step shuru hote hi list do, kar do, phir aasan Hinglish me samjhao kya kiya aur kyun. Learning mode wale Spring AI concepts aur "Main khud likhunga" iske bahar hain. Har milestone ki list: `docs/milestones/ROADMAP.md` → "Trivial vs Failure drill".
+- Har milestone ke end me ROADMAP ka **failure drill** yaad dilao (main khud chalaunga).
 
 ## Code style
 - Constructor injection (field injection nahi)
