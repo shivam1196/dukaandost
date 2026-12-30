@@ -53,7 +53,7 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band pe stream me shayad `WebClientRequestException` (andaaza, log me verify nahi kiya)
 - ✅ M1 acceptance criteria saare verify (`M1-basic-chat.md` me tick)
 - ⏭️ **Agla: M1 close-out (naya session)**
-  1. User ke pending chhote kaam (user khud karega, Claude review): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna, `spring.mvc.problemdetails.enabled` rakhna/hatana (ADR-010 dekho)
+  1. ✅ Trivial cleanup (Claude, 31/12/2026, naye "trivial khud karo" rule se): `CHAT_SYSTEM_PROMPT` hataya, `@Value(...) Resource` space, `ChatService` formatting, `spring.mvc.problemdetails.enabled` hataya (ADR-010). User ke baaki: prompt me duplicate language rules (prompt text = user ka), Step 7 ki lambda lines khud type karna
   2. Optional: Ollama band karke stream log me exception ka naam dekhna (`WebClientRequestException`?), aur `POST /api/chat` → 503 ~3 s
   3. User: `git diff main...m1-basic-chat` khud padhna; learnings M1 Part 1 + Part 2 apne shabdon me
   4. `./mvnw test` green → `ROADMAP.md` me M1 `[x]`, `M1-basic-chat.md` Done checklist, `git tag m1`, `main` me merge (PR abhi nahi, user ne roka)
