@@ -84,3 +84,35 @@
 - **Options:** (a) 0.0, (b) 0.2, (c) 0.4 rehne do
 - **Decision:** (b), `spring.ai.ollama.chat.temperature=0.2`.
 - **Kyun:** 0.2 lagbhag 0.0 jitna safe hai aur jawab thoda natural; English "#12" sawal ka sahi English jawab sirf 0.2 pe aaya. 0.4 pe invention saaf taur pe zyada tha, aur support me "customer care se contact karein" jaisa nakli raasta asli nuksaan hai. Trade-off: 0.0 se thoda zyada risk (12 me 1 invention). Har temperature pe sirf 12 jawab dekhe, to ye mote andaaze hain; M4.5 evals me zyada sawalon ke saath dobara dekhna.
+
+## ADR-009: Streaming chat SSE pe, `token` / `done` / `error` events aur JSON data ke saath
+- **Date:** 2026-12-31
+- **Milestone:** M1 (Part 2)
+- **Context:** `GET /api/chat/stream` ko jawab token-by-token browser tak bhejna hai. Teen problems: (1) jab model fail hota hai, tab tak `200` header aksar ja chuka hota hai, to HTTP status se error nahi bata sakte; (2) stream khatam hone pe browser ka `EventSource` khud reconnect karke **wahi sawal dobara LLM ko bhejta hai** (double cost); (3) tokens aksar space se shuru hote hain (`" Desi"`), aur SSE me browser `data:` ke baad ka ek space kaat deta hai.
+- **Options:** (a) Sirf default (bina naam ke) `message` events, stream band = jawab khatam; (b) Named events: `token`, `done`, `error`; (c) WebSocket ya fetch + `ReadableStream` (custom format). Data ke liye: raw text vs JSON (`{"text":"..."}`). Error event ke naam ke liye: `error` vs `chat-error`.
+- **Decision:** (b). `Flux<ServerSentEvent<ChatChunk>>`. `token` = jawab ka tukda (jaisa aaya waisa append), `done` = khatam (client `close()` kare), `error` = customer ko dikhane layak message (andar ki details sirf log me). Data hamesha JSON `ChatChunk(text)` me jaata hai. Error event ka naam `error` hi rakha.
+- **Kyun:**
+  - `done` ke bina client ko pata nahi chalta ki jawab poora hua ya connection toota, aur `close()` na ho to auto-reconnect sawal dobara bhejta hai.
+  - `error` event `onErrorResume` se aata hai, isliye header jaane ke baad bhi UI ko saaf message milta hai (M1 Open question 2).
+  - (c) M1 ke liye zyada hai. SSE plain HTTP hai, `EventSource` browser me built-in hai, aur Spring MVC `Flux` return karne pe khud SSE likh deta hai.
+  - **JSON:** test me pata chala ki Spring MVC khud `data: ` (space ke saath) likhta hai, to raw token ka space bhi bach jaata. Phir bhi JSON rakha, kyunki wo is baat pe nirbhar nahi karta ki SSE line kaise likhi jaati hai, aur aage fields jodne ki jagah deta hai (jaise `done` me token count).
+  - **Trade-off (`error` naam):** `EventSource` ka apna built-in `error` event bhi hota hai (connection fail, 400, server band), aur dono ek hi listener me aate hain. Page `event.data` se pehchanta hai: data hai to server ka message, nahi to connection fail. `chat-error` naam se ye if/else bach jaata, par `error` naam se dono failure cases ek jagah sambhale jaate hain, aur dono me `close()` zaroori hai.
+  - **Trade-off (GET):** sawal URL me jaata hai (`?message=`), kyunki `EventSource` sirf GET karta hai. URL access logs / proxies me dikh sakta hai (PII). Abhi access log band hai. M3 (memory) me sawal POST se bhejna aur stream ko id se kholna dobara dekhna.
+  - Streaming ke raaste me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), aur errors raw `WebClient` exceptions ke roop me aate hain (`NonTransientAiException` nahi). Ek retry ke liye bhi stream me koi automatic chhoot nahi hai.
+
+## ADR-010: API errors ek global `@RestControllerAdvice` me, AI exceptions ke liye 503 / 502
+- **Date:** 2026-12-31
+- **Milestone:** M1 (Part 2)
+- **Context:** Part 1 me sirf `ChatController` me `ResourceAccessException` → 503 handler tha. Spring AI ke exceptions (jaise galat model naam → `NonTransientAiException`) 500 bante the, aur unhandled 500 purane Boot error format me aata tha, ProblemDetail me nahi. Aage aur controllers aayenge (orders, tickets), aur sabko ek jaisa error format chahiye.
+- **Options:** (a) Har controller me apna `@ExceptionHandler`; (b) Global `@RestControllerAdvice`, plain; (c) Global `@RestControllerAdvice` jo `ResponseEntityExceptionHandler` extend kare.
+- **Decision:** (c). `web/ApiExceptionHandler`. Har error body RFC 9457 ProblemDetail me jaata hai:
+  - `ResourceAccessException` (Ollama tak pahunch nahi, `call()` me retries ke baad) → **503**
+  - `TransientAiException` (overloaded, 5xx, baad me chal sakta hai) → **503**
+  - `NonTransientAiException` (model nahi mila, bad request: retry se kuch nahi badlega) → **502**
+  - Baaki sab `Exception` → **500**. Response me generic message, stack trace sirf log me.
+- **Kyun:**
+  - (a) me har naye controller me copy-paste hota.
+  - (b) me humara `Exception` catch-all validation 400, 404, 405 ko bhi 500 bana deta. Saath hi Boot ka built-in `ProblemDetailsExceptionHandler` `@ConditionalOnMissingBean(ResponseEntityExceptionHandler.class)` hai (Boot 4.2 jar me check kiya). (c) me Boot ka handler peeche hat jaata hai, Spring ke apne exceptions base class sahi status ke saath sambhalti hai, aur ek hi advice me sabse close matching exception type jeet-ta hai.
+  - `NonTransientAiException` pe 502, 503 nahi: galti upstream (model / humari config) ki hai, customer ki nahi, aur "thodi der baad try karo" se theek nahi hogi. Isliye ise `error` level pe log karte hain, taaki alert ho.
+  - Response me kabhi exception message nahi jaata (andar ki details, URL, model naam leak na hon). Test `chatReturns500WithoutLeakingExceptionMessage` ye check karta hai.
+  - Trade-off: streaming errors yahan nahi aate (wo `error` SSE event banate hain, ADR-009), to error handling do jagah hai. `spring.mvc.problemdetails.enabled=true` ab bekaar hai (humara advice uski jagah le leta hai), par nuksaan nahi; chahe to hata sakte hain. Aage koi `@ResponseStatus` wali custom exception banai, to catch-all use 500 bana dega. Tab use yahan alag handler dena hoga.
