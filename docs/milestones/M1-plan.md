@@ -42,6 +42,14 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   - Baaki (user): `application.properties` me final temperature chunna (✅ 0.2, ADR-008; 0.4 wala ADR-007 superseded), learnings.md me nateeja apne shabdon me, ADR-007 (support chat ke liye low temperature) draft karna ya Claude se karwana
 - ✅ Learnings: `docs/learnings.md` me M1 Part 1 section (Claude draft, user ke kehne pe; baad me apne shabdon me likhna)
 - ⏭️ **Agla: M1 Part 2 (naya session):** pehle plan do. Scope: streaming `GET /api/chat/stream` (`Flux` → SSE, named `error` event), `index.html`, TTFT logging, client disconnect pe cancel, mocked `ChatModel` ke saath controller test, `@RestControllerAdvice` (`NonTransientAiException` → 502/503, `TransientAiException` → 503, unhandled bhi ProblemDetail me)
+- 🔄 **M1 Part 2 (30/12/2026), plan OK.** Contract: `ChatService#stream(String): Flux<String>`
+  1. `ChatService.stream()`: `.stream().content()` (**user** ✍️) ✅ reviewed
+  2. `GET /api/chat/stream`: `Flux<ServerSentEvent<ChatChunk>>`, events `token` (JSON-wrapped, kyunki SSE leading space kaat deta hai) / `done` / `error`; TTFT + cancel logging; `spring.mvc.async.request-timeout` (Claude) ✅ curl se verify: word-by-word, TTFT cold 14.7 s / warm ~0.1–0.2 s, 1 s pe cancel → Ollama log me request 1.11 s (poora jawab 9.88 s)
+  3. `@RestControllerAdvice`: `ResourceAccessException`/`TransientAiException` → 503, `NonTransientAiException` → 502, baaki → 500 ProblemDetail (Claude) ✅ `web/ApiExceptionHandler` (extends `ResponseEntityExceptionHandler`, Boot ka handler back off). Galat model naam → POST 502, stream `error` event (stream me raw `WebClientResponseException$NotFound` aata hai, `NonTransientAiException` nahi)
+  4. `static/index.html`: `EventSource`, `done` pe `close()` (warna auto-reconnect = same sawal dobara LLM ko), Stop button (Claude)
+  5. `ChatControllerTest`: `@WebMvcTest` + `@MockitoBean ChatModel` (Claude scaffolding, user review)
+  6. Manual verify (dono), 7. learnings.md Inf#1 + AI#22 (user)
+  - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band → `WebClientRequestException`
 - User ke pending chhote kaam (Part 2 ke saath kabhi bhi): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna
 
 ### Step 5: v1 prompt ke observations (v2 se compare karne ke liye)
