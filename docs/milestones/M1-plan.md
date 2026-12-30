@@ -48,7 +48,8 @@ M1 ka goal hai ki customer sawal pooche aur "DukaanDost" store ki tone me jawab 
   3. `@RestControllerAdvice`: `ResourceAccessException`/`TransientAiException` → 503, `NonTransientAiException` → 502, baaki → 500 ProblemDetail (Claude) ✅ `web/ApiExceptionHandler` (extends `ResponseEntityExceptionHandler`, Boot ka handler back off). Galat model naam → POST 502, stream `error` event (stream me raw `WebClientResponseException$NotFound` aata hai, `NonTransientAiException` nahi)
   4. `static/index.html`: `EventSource`, `done` pe `close()` (warna auto-reconnect = same sawal dobara LLM ko), Stop button (Claude) ✅ user ne browser me dekha. Server ka `error` event aur EventSource ka built-in `error` ek hi listener me aate hain: `event.data` hai to server ka, nahi to connection fail
   5. `ChatControllerTest`: `@WebMvcTest` + `@MockitoBean ChatModel` (Claude scaffolding, user review) ✅ 9 tests, `./mvnw test` 12/12 green. Mock pe `getOptions()` stub zaroori (ChatClient `getOptions().mutate()` call karta hai). Correction: Spring MVC `data: ` khud space ke saath likhta hai, to raw token ka space bhi bach jaata; JSON wrap phir bhi rakha (format-independent, aage fields)
-  6. Manual verify (dono), 7. learnings.md Inf#1 + AI#22 (user)
+  6. ✅ Manual verify (dono): browser me word-by-word; ✅ Stop aur tab band dono pe `cancelled by client` + `ended (cancel)` (31/12/2026, TTFT 11.2 s cold, keep_alive 5 min ke baad model unload); ✅ Ollama band → page pe error bubble
+  7. learnings.md Inf#1 + AI#22 (user)
   - Note: streaming path me `RetryTemplate` nahi hai (`OllamaChatModel.internalStream`), Ollama band → `WebClientRequestException`
 - User ke pending chhote kaam (Part 2 ke saath kabhi bhi): `CHAT_SYSTEM_PROMPT` constant hatana, `@Value(...)Resource` me space, prompt me duplicate language rules, Step 7 ki lambda lines khud type karna
 

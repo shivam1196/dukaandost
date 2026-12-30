@@ -3,12 +3,13 @@
 > Ye aapki apni diary hai. **Claude se mat likhwana.**
 > Har milestone ke baad 5-10 minute me apne shabdon me likho. Apne words me likhna hi asli revision hai.
 >
-> ✍️ M0 aur M1 Part 1 ke draft Claude ne likhe hain (user ke kehne pe). Baad me padh ke apne shabdon me dobara likhna.
+> ✍️ M0, M1 Part 1 aur M1 Part 2 ke draft Claude ne likhe hain (user ke kehne pe). Baad me padh ke apne shabdon me dobara likhna.
 
 | Milestone | Ek line me | Jump |
 |---|---|---|
 | M0 | Postgres Docker me, Ollama Mac pe, fake store data | [M0](#m0-setup--15122026) |
 | M1 Part 1 | Pehli AI chat: system prompt, PromptTemplate, temperature | [M1 Part 1](#m1-part-1-pehli-ai-chat--2228122026) |
+| M1 Part 2 | Streaming (SSE), TTFT, disconnect pe cancel, error handling, mocked tests | [M1 Part 2](#m1-part-2-streaming--3031122026) |
 
 **Icons:** 💡 aha moment · 🐛 bug ki kahani · 🧪 experiment · ⚠️ dhyan rakhna · 🧠 khud se pucho
 
@@ -336,3 +337,182 @@ Nahi. Prompt ko manaya ja sakta hai. Asli roke code me honi chahiye: har query c
 ### 🎤 Interview me (2 line)
 > Spring AI ka `ChatClient` ek singleton bean hai. Uska system prompt classpath ki `.st` StringTemplate file se aata hai, store ka naam aur tone config se `param(...)` ke through bharte hain, aur Ollama down ho to fail-fast retry ke baad 503 ProblemDetail milta hai.
 > Prompt ko examples aur saaf limits se ground kiya, ek-ek badlaav karke naye sawalon pe test kiya, aur temperature experiment se dikhaya ki low temperature sampling wali galtiyan hatata hai par prompt wali nahi, aur temperature 0 bhi cloud pe determinism ki guarantee nahi deta.
+
+---
+
+## M1 Part 2: Streaming  (30–31/12/2026)
+
+> Plan aur progress: `docs/milestones/M1-plan.md`. Decisions: ADR-009 (SSE events), ADR-010 (global error handler).
+
+### 🎯 Ek nazar me (5 sabse bade sabak)
+1. 💡 **`Flux` ek recipe hai, khana nahi.** `chatService.stream(...)` call karne se Ollama ko kuch nahi jaata. Call tab jaati hai jab koi **subscribe** kare (yahan Spring MVC).
+2. 💡 **Cancel upar tak jaata hai.** Browser tab band → Tomcat → `Flux` cancel → `WebClient` connection band → Ollama generation rokta hai. Yahi paisa bachata hai.
+3. 💡 **TTFT ka bada hissa model ki speed nahi, model ki "jagah" hai.** Memory me nahi tha to ~11–15 s, tha to ~0.1–0.2 s.
+4. 💡 **Stream me error HTTP status se nahi bata sakte.** 200 pehle hi ja chuka hota hai, isliye error ek SSE `event: error` banta hai.
+5. 💡 **`call()` aur `stream()` andar se alag raaste hain.** Stream me retry nahi hai, aur exceptions bhi alag type ke aate hain.
+
+### 🗺️ Ek streaming request ka safar
+
+```
+Browser: new EventSource("/api/chat/stream?message=Hi")
+   │
+   ▼
+GET /api/chat/stream ──► ChatController     (@NotBlank @Size(max=2000): galat → 400 ProblemDetail)
+   │   Flux.defer(() -> chatService.stream(msg))      ← abhi sirf recipe, kuch chala nahi
+   │     .filter(khaali tukde hatao)
+   │     .doOnNext(pehla tukda → TTFT log)
+   │     .map(→ ServerSentEvent "token" {"text":"..."})
+   │     .concatWith("done")
+   │     .onErrorResume(→ "error" event)
+   │     .doOnCancel(log) .doFinally(summary log)
+   ▼
+Spring MVC (ReactiveTypeHandler): async mode on, SUBSCRIBE  ← yahan se asli kaam shuru
+   │
+   ▼
+ChatClient ──► OllamaChatModel.stream() ──WebClient──► Ollama ("stream": true)
+   │                                                     │
+   │   ◄──── NDJSON: har token ek line ──────────────────┘
+   ▼
+Browser ko har tukda turant flush:
+   event:token  data: {"text":" Desi"}
+   ...
+   event:done   data: {"text":""}       → page: source.close()
+```
+
+### 🧩 Concepts
+
+**`.call()` vs `.stream()`: poori chitthi vs live commentary 📻**
+- `.call().content()` → `String`. Ollama poora jawab bana ke ek saath bhejta hai. User 2–5 s khaali screen dekhta hai.
+- `.stream().content()` → `Flux<String>`. Har tukda banate hi aata hai.
+- ⚠️ Ek tukda = ek **token**, shabd nahi. "Desi" do tukdon me aaya: `" Des"` + `"i"`. Isliye UI tukde ko bina chhede append karta hai.
+- `.stream().chatResponse()` → `Flux<ChatResponse>`, agar metadata chahiye (finish reason, aakhri chunk me token usage).
+
+**`Flux`: lazy, aur cancel ho sakta hai 🛑**
+- `Flux<T>` = 0..N items time ke saath, phir `complete` ya `error`.
+- **Lazy:** subscribe se pehle kuch nahi chalta. Isliye `chatService.stream(...)` ke aas-paas `try/catch` bekaar hai. Errors baad me `onError` signal ban ke aate hain.
+- `Flux.defer(...)` lagaya, taaki `Flux` banate waqt bhi koi exception aaye to wo bhi `onError` hi bane.
+- Operators jo use kiye: `filter`, `map`, `doOnNext`, `concatWith`, `onErrorResume`, `doOnCancel`, `doFinally(SignalType)`.
+
+**SSE (Server-Sent Events) 📡**
+- Ek normal HTTP response (`text/event-stream`) jo khula rehta hai. Server usme `event:` + `data:` blocks likhta jaata hai, khaali line se alag karke.
+- Spring MVC me controller `Flux<ServerSentEvent<T>>` return kare, to Spring khud async mode me subscribe karke har item flush kar deta hai. WebFlux ki zaroorat nahi.
+- Browser me `EventSource` built-in hai. ⚠️ Ye stream khatam hone pe **khud reconnect** karta hai, yaani wahi sawal dobara LLM ko jaata hai. Isliye `done` event aur `source.close()` (ADR-009).
+- ⚠️ `EventSource` ka apna built-in `error` event bhi hai (connection fail). Humara `event: error` bhi usi listener me aata hai. Farak: humare wale me `event.data` hota hai.
+
+### ⏱️ Inf#1: Request aane se first token tak kya-kya hota hai?
+
+| # | Kya hota hai | Kahan |
+|---|---|---|
+| 1 | Validation (`@NotBlank`, `@Size`) | Spring MVC |
+| 2 | Controller `Flux` recipe banata hai, MVC subscribe karta hai | humara app |
+| 3 | `ChatClient` prompt banata hai: system template render (`{storeName}` → "Desi Threads"), user message, options (temperature 0.2) | Spring AI |
+| 4 | `WebClient` se HTTP POST `localhost:11434/api/chat` (`"stream": true`) | network (local) |
+| 5 | **Model memory me nahi hai to disk se load** (~4.7 GB `qwen2.5:7b`) | Ollama |
+| 6 | **Prefill:** poora prompt (system + user) ek saath padh ke KV cache banana | Ollama, GPU |
+| 7 | Pehla token generate karna aur NDJSON line bhejna | Ollama |
+| 8 | `ChatResponse` → `String` → SSE event → flush | Spring AI + MVC |
+
+**🧪 Asli numbers (TTFT log se):**
+```
+cold (model load hua)  │ 14733 ms, 11500 ms, 11173 ms
+warm (model memory me) │    83 ms,   209 ms,   230 ms
+```
+- Cold aur warm me **~50–150x** ka farak. Lagbhag poora farak step 5 (model load) ka hai.
+- Cold start sirf pehli baar nahi hota: Ollama 5 min idle ke baad model memory se hata deta hai (`keep_alive`). 00:53 ke baad 01:04 ki request phir 11 s ki thi.
+- Pehle token ke baad tukde har **~40–50 ms** pe aaye, yaani ~20–25 tokens/s. M0 ka `ollama run --verbose` (~21.5 tokens/s) bhi yahi kehta tha.
+- 🧠 Warm TTFT itna kam kyun, jabki system prompt lamba hai? Shayad Ollama same prompt prefix ka KV cache reuse karta hai. **Verify nahi kiya.** `ollama run --verbose` me "prompt eval count" dekh ke check karna.
+
+💡 **Production me matlab:** TTFT ke liye model ko "garam" rakhna (keep_alive badhana, warm-up request) utna hi zaroori hai jitna fast model.
+
+### ✂️ AI#22: Client disconnect ho jaaye to kya hota hai, aur cancel kyun zaroori hai?
+
+**Chain:**
+```
+Tab band / Stop (source.close())
+   → TCP connection band
+   → Tomcat ko agla token likhte waqt IOException
+   → Spring MVC subscription.cancel()
+   → Flux cancel upar jaata hai: ChatClient → OllamaChatModel → WebClient
+   → WebClient Ollama ka HTTP connection band karta hai
+   → Ollama generation rok deta hai
+```
+- ⚠️ Disconnect turant nahi pakda jaata, **agla write** fail hone pe pakda jaata hai. Ollama tokens jaldi bhejta hai, to ye milliseconds me ho jaata hai.
+
+**🧪 Saboot (same lamba sawal):**
+
+| | App log | Ollama ka apna log (`/api/chat`) |
+|---|---|---|
+| Poora jawab | `ended (onComplete) in 9884 ms, 208 chunks` | 9.88 s |
+| 1 s pe curl band | `cancelled by client after 1069 ms, 23 chunks` | **1.11 s** |
+
+Browser me Stop aur **tab band**, dono pe log me `cancelled by client` + `ended (cancel)` aaya. Test `cancellingTheStreamCancelsTheModelCall` bhi yahi check karta hai.
+
+**Cancel kyun zaroori hai (cost!):**
+- Local Ollama pe: GPU bekaar jawab banata rehta, aur agle customer ko wait karna padta.
+- Cloud API pe: output tokens ke paise lagte hain. Jo jawab koi padh hi nahi raha, uske paise.
+- Server threads aur connections bhi khule rehte.
+- Agar cancel chain kahin toot jaaye (jaise koi `.block()` ya `.subscribe()` beech me), to app ka log "cancel" dikhayega par model chalta rahega. Isliye saboot **Ollama ke log** se liya, sirf apne log se nahi.
+
+### 🚨 Errors: kahan, kaise (ADR-009, ADR-010)
+
+| Raasta | Error kab dikhta hai | Kya milta hai |
+|---|---|---|
+| `POST /api/chat` (`call()`) | response shuru hone se pehle | ProblemDetail: Ollama tak nahi pahunche / `TransientAiException` → 503, `NonTransientAiException` → 502, baaki → 500 |
+| `GET /api/chat/stream` | 200 ja chuka hota hai | `event: error` + friendly message, phir stream band |
+| Galat input (dono) | controller se pehle | 400 ProblemDetail |
+
+- 💡 **Same galti, alag exception:** galat model naam pe `call()` me `NonTransientAiException` aaya, par stream me raw `WebClientResponseException$NotFound`. Wajah: `call()` `RestClient` + Spring AI ka error handler + `RetryTemplate` se jaata hai, stream seedha `WebClient` se, aur **stream me retry hai hi nahi** (`OllamaChatModel.internalStream`).
+- 💡 `@RestControllerAdvice` ne `ResponseEntityExceptionHandler` extend kiya. Warna humara `Exception` catch-all validation 400 ko bhi 500 bana deta. Boot ka apna problem-details handler tab khud peeche hat jaata hai.
+- ⚠️ Response me kabhi exception message nahi. Andar ki details sirf log me.
+
+### 🧪 Testing: mocked `ChatModel`
+- `@WebMvcTest` + `@MockitoBean ChatModel`. Sirf model nakli, beech ka sab asli: `ChatService`, `ChatClient` bean (prompt template + store config), `ApiExceptionHandler`. Ollama, DB, Docker kuch nahi chahiye, 0.4 s me chalta hai.
+- `ArgumentCaptor<Prompt>` se pakda ki model ko jaane wale system prompt me "Test Store" hai aur `{storeName}` nahi bacha.
+- Stream test: `request().asyncStarted()` → `asyncDispatch(...)` → poora SSE body string.
+- Cancel test: controller ka `Flux` subscribe karke `dispose()`, aur check kiya ki mock model ke `Flux` pe `doOnCancel` chala.
+
+### 🐛 Bug ki kahaniyan
+
+| Kya dikha | Asli wajah | Fix | 💡 Seekh |
+|---|---|---|---|
+| Mock ke saath 6 tests 500 se fail, NPE | `ChatClient` har request pe `chatModel.getOptions().mutate()` karta hai; Mockito mock `null` deta hai | `@BeforeEach` me `getOptions()` → `ChatOptions.builder().build()` | Mock "khaali" hota hai; framework mock se kya maangta hai, wo stub karo |
+| Claude ne kaha "raw token ka leading space browser kaat dega" | Spring MVC khud `data: ` (space ke saath) likhta hai, to token ka apna space bach jaata | JSON wrap rakha, par sahi reason ke saath (format pe nirbhar nahi, aage fields) | Claim ko test se check karo, Claude ka bhi |
+| Stream pe purana 503 handler kaam nahi karega | Stream ka error `WebClient...Exception` hai, `ResourceAccessException` nahi, aur header ja chuka hota hai | `onErrorResume` → `error` event | Har raaste ka error alag se test karo |
+| Lambi stream beech me kat sakti thi | Tomcat async timeout default 30 s | `spring.mvc.async.request-timeout=60s` | Cold start (11–15 s) + lamba jawab default timeout ke kareeb pahunch jaata hai |
+
+### 🧠 Khud se pucho (jawab chhupe hain, pehle socho)
+
+<details><summary>1. <code>chatService.stream(msg)</code> call kiya. Kya Ollama ko request gayi?</summary>
+Nahi. Sirf ek <code>Flux</code> recipe bani. Request tab jaati hai jab koi subscribe kare (yahan Spring MVC, controller ke return ke baad).
+</details>
+
+<details><summary>2. <code>done</code> event na bhejein aur page <code>close()</code> na kare to kya hoga?</summary>
+Stream khatam hone pe <code>EventSource</code> ~3 s baad khud reconnect karega aur wahi GET (wahi sawal) dobara bhejega. Har jawab ke baad ek bekaar LLM call, aur user ko jawab dobara dikhega.
+</details>
+
+<details><summary>3. Stream ke beech Ollama crash ho gaya. Client ko 503 kyun nahi mil sakta?</summary>
+200 status aur headers pehle token ke saath ja chuke hain. HTTP status ek baar hi bhejte hain. Isliye error stream ke andar ek event banta hai.
+</details>
+
+<details><summary>4. TTFT kabhi 0.1 s, kabhi 11 s. Kya model slow hai?</summary>
+Nahi. 11 s me model disk se memory me load hua (cold start, 5 min idle ke baad bhi). Warm model pe pehla token ~0.1–0.2 s me aata hai.
+</details>
+
+<details><summary>5. App log me "cancelled" dikh gaya. Kya pakka hai ki model ruk gaya?</summary>
+Nahi. App log sirf ye batata hai ki humara <code>Flux</code> cancel hua. Model ruka ya nahi, ye model ki taraf se dekhna hoga: Ollama ke log me request ka time (1.11 s vs 9.88 s).
+</details>
+
+<details><summary>6. <code>Exception</code> catch-all likha, phir bhi blank message pe 400 kyun aaya, 500 kyun nahi?</summary>
+Advice <code>ResponseEntityExceptionHandler</code> extend karta hai, jisme validation exceptions ke handlers hain. Ek advice ke andar sabse close matching exception type jeet-ta hai, to wo handler <code>Exception</code> se pehle chuna gaya.
+</details>
+
+### 🤖 Claude Code ke baare me
+- Claude ne jar khol ke (javap) dekha ki stream ke raaste me `RetryTemplate` nahi hai, aur Boot ka problem-details handler `@ConditionalOnMissingBean` hai. Docs se zyada pakka.
+- Claude ek baat pe galat tha (SSE leading space). Test ne pakda, aur Claude ne khud maan ke javadoc aur ADR theek kiye. 💡 Claude ke claims ko bhi test se check karo.
+- Cancel ka saboot app log se nahi, **Ollama ke apne log** se liya. Kisi cheez ko "done" bolne se pehle doosri taraf se dekho.
+- Error case bina Ollama band kiye test hua: galat model naam (`SPRING_AI_OLLAMA_CHAT_MODEL=no-such-model:1b`) se 502 aur stream error dono dikhe.
+- Har step ke baad chhota commit (steps 1–3, 4–5, ADRs alag).
+
+### 🎤 Interview me (2 line)
+> Streaming ke liye `ChatClient.stream().content()` ka `Flux<String>` Spring MVC se SSE ban ke jaata hai, `token` / `done` / `error` events ke saath. `done` pe client `EventSource` band karta hai warna wo reconnect karke wahi sawal dobara bhejta, aur error event isliye ki 200 pehle hi ja chuka hota hai.
+> Client disconnect pe cancel `Flux` se `WebClient` tak jaata hai aur Ollama generation rok deta hai (Ollama log me 1.1 s vs 9.9 s), aur TTFT log se dikha ki cold model load (~11–15 s) hi latency ka bada hissa hai, warm pe ~0.1–0.2 s.
