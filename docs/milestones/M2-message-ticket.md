@@ -82,7 +82,8 @@ Java object me convert karke DB me save karegi aur ticket id return karegi, jise
 
 ### LLM settings
 - Extraction ke liye temperature 0.0, taaki output consistent rahe (determinism ki guarantee nahi, ADR-008).
-  Request-level `options(...)` se lagega, taaki chat ka 0.2 na badle.
+  Extraction ke apne `ChatClient` pe `defaultOptions(...)` se lagta hai (ye client sirf extraction ka hai),
+  taaki support chat ka 0.2 na badle.
 - Ollama band ho → `503` jaldi (ADR-006 wala behaviour), ticket nahi banta
 
 ## Out of scope
