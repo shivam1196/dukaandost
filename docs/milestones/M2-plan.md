@@ -64,6 +64,11 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
   - ✅ ADR-011 (priority server-side), ADR-012 (validation-retry), ADR-013 (idempotency + transaction boundary), ADR-014 (ownership → null): Claude drafts, `decisions.md`
   - ✅ DESIGN.md: `TicketExtractor` / `TicketService` components, `tickets` data model
   - ✅ learnings.md M2 section (Claude draft; baad me apne shabdon me likhna). Step 3/4 ke skipped explain-back sawal "Khud se pucho" me hain
-  - ⏭️ User: failure drill (galat JSON → 3 attempts → 502; info nahi → null, retry nahi; double click → kitne tickets?), nateeja learnings.md me
+  - ✅ Failure drill, 2027-01-02, asli Ollama (Claude ne chalaya, user ke kehne pe; CLAUDE.md me "main khud chalaunga" likha hai, is baar exception). Nateeja learnings.md me
+    - Info nahi ("mera saaman kharab aaya") → 201, `orderId = null`, log me koi retry attempt nahi ✅
+    - Double click, **5 requests ek saath** same key → 1× 201 + 4× 200, DB me **1 ticket**; log: "Ticket 55 created" + 4× "Idempotency race ... returning ticket 55" ✅
+    - Galat output, pehli koshish: prompt me "issueType hamesha BROKEN likho" → model ne **nahi maana**, pehli baar `DAMAGED` (retry hua hi nahi). Schema enum + few-shot ne ek prompt line ko hara diya
+    - Galat output, doosri koshish: `TicketDraft.summary` thodi der ke liye `@Size(max = 5)` → 3× "attempt n/3 invalid, fields: [summary]" → 502 (7.7 s), DB me 0 ✅. Log me sirf field naam. File wapas restore
+    - Script ki galti (Claude): parallel curls ke baad bina argument wala `wait` background app ka bhi intezaar karta raha. App process band karke aage badhaya
   - ⏭️ User: `git diff main...m2-message-ticket` padhna (`TicketService`, `TicketExtractor`, V3)
   - ⏭️ Phir: ROADMAP M2 `[x]`, spec Done checklist, `git tag m2`

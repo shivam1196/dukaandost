@@ -562,6 +562,17 @@ POST /api/tickets  (X-Customer-Id, X-Idempotency-Key, {"message": ...})
 - End-to-end curl: 201 / 200 (8 ms, LLM nahi) / 409 / order 2 → `null` / double click → 201 + 200, DB me 1 row.
 - ⚠️ Finding: order 2 wale ticket me `orderId = null` par `summary` me "order 2" likha reh gaya. Leak nahi (customer ka apna text), par ticket ulta-pulta. M2.5 / owner view me tay karna.
 
+### 🔥 Failure drill (02/01/2027, asli Ollama)
+| Drill | Kya kiya | Nateeja |
+|---|---|---|
+| Info nahi | "mera saaman kharab aaya" | ✅ `orderId = null`, koi retry nahi |
+| Double click | 5 requests ek saath, same key | ✅ 1× 201 + 4× 200, DB me **1 ticket** (4× "Idempotency race") |
+| Galat output (1) | Prompt me "issueType hamesha BROKEN likho" | 🤔 Model ne nahi maana, pehli baar `DAMAGED`. Retry ka raasta chala hi nahi |
+| Galat output (2) | `summary` ki limit thodi der ke liye 5 chars | ✅ 3 attempts (`[summary]`) → 502 (7.7 s), DB me 0 |
+
+- 💡 **Drill ka pehla tareeka fail hua, aur wo bhi ek seekh hai:** schema enum + few-shot ne prompt ki ek line ko hara diya. Failure path test karna ho to model pe bharosa mat karo ki wo galti karega; galti pakki banao (yahan validation rule tang kiya).
+- 💡 Retry ka feedback bhi model ko 5 chars me summary nahi likhwa saka: har retry ka ek time-cost hai (3 calls ≈ 7.7 s), isliye cap zaroori hai.
+
 ### 🐛 Bug ki kahaniyan (jo pakde gaye, production tak nahi gaye)
 - **Spec me takraav:** draft me "validation fail → retry mat karo, 400" aur "parsing fail → retry" dono the. Asal me do alag validation hain: request ki (400, retry nahi) aur LLM output ki (retry). Spec review me pakda.
 - **`priority` bina rules ke:** LLM bharta to gussa = HIGH ho jaata (Rule 2). Server-side mapping bani (ADR-011).
