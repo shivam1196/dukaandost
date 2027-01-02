@@ -116,3 +116,35 @@
   - `NonTransientAiException` pe 502, 503 nahi: galti upstream (model / humari config) ki hai, customer ki nahi, aur "thodi der baad try karo" se theek nahi hogi. Isliye ise `error` level pe log karte hain, taaki alert ho.
   - Response me kabhi exception message nahi jaata (andar ki details, URL, model naam leak na hon). Test `chatReturns500WithoutLeakingExceptionMessage` ye check karta hai.
   - Trade-off: streaming errors yahan nahi aate (wo `error` SSE event banate hain, ADR-009), to error handling do jagah hai. `spring.mvc.problemdetails.enabled=true` ab bekaar tha (humara advice uski jagah le leta hai), isliye 31/12/2026 ko hata diya; tests green. Aage koi `@ResponseStatus` wali custom exception banai, to catch-all use 500 bana dega. Tab use yahan alag handler dena hoga.
+
+## ADR-011: Ticket priority server `issueType` se calculate karega, LLM nahi
+- **Date:** 2027-01-02
+- **Milestone:** M2
+- **Context:** User ke spec draft me `priority` LLM ke nikaale fields me tha, bina kisi rule ke. Chhota model same problem pe likhne ke tareeke se alag priority deta (gusse wala message HIGH), jo DESIGN Rule 2 ke khilaf hai, aur jiska test bhi nahi ho sakta.
+- **Options:** (a) LLM bhare, prompt me rules ke saath; (b) server code me `issueType` se calculate kare; (c) M2 me `priority` hata do
+- **Decision:** (b). `TicketPriorityPolicy`: NOT_DELIVERED → HIGH; DAMAGED, WRONG_ITEM, REFUND_REQUEST → MEDIUM; OTHER → LOW. `Ticket` ke constructor me `priority` parameter hi nahi hai.
+- **Kyun:** Jo cheez code se pakki tay ho sakti hai, wo LLM ko nahi deni. Hamesha same jawab, unit test ho sakta hai, tone/sentiment ka asar nahi. `switch` bina `default`: naya `IssueType` bina priority ke compile nahi hoga. Trade-off: message ki urgency ("kal shaadi hai") rule nahi pakadta; zaroorat ho to aage order amount ya dates jaise server data se rule badhao, LLM se nahi.
+
+## ADR-012: Structured output ke liye apna validation-retry loop (feedback ke saath, max 3 calls)
+- **Date:** 2027-01-02
+- **Milestone:** M2
+- **Context:** `.entity(TicketDraft.class)` galat enum / toote JSON pe `JacksonException` phenkta hai aur Bean Validation (`@NotBlank`, `@Size`) chalata hi nahi (Spring AI 2.1.0, tests se confirm). ADR-006 wala `spring.ai.retry` sirf transport failures ke liye hai.
+- **Options:** (a) koi retry nahi, pehli galti pe error; (b) wahi prompt dobara bhejo; (c) apna loop: raw text → `BeanOutputConverter.convert()` → `Validator`, galat ho to model ka pichhla jawab + problems baatcheet me bhej ke retry; (d) Spring AI ka built-in `StructuredOutputValidationAdvisor`
+- **Decision:** (c), `TicketExtractor` me. Max 3 calls (1 + 2 retry). Cap ke baad `TicketExtractionException` → 502, kuch save nahi. Sirf parse, khaali jawab aur validation violations retry hote hain; transport errors seedha bahar.
+- **Kyun:** (b) temperature 0 pe bekaar hai: same prompt, same galti. Retry isliye kaam karta hai kyunki prompt badalta hai. (d) sirf JSON Schema check karta hai (Bean Validation nahi), aur Advisor M3 ka concept hai; M3 me compare karna. Transport errors pakadte to ADR-006 ke 2 attempts × 3 = 6 calls aur lamba intezaar. `orderId = null` valid hai, to info na ho to retry nahi hota. Logs aur exception me sirf field naam, customer text ya model ka jawab nahi (PII). Trade-off: worst case ~3 calls × ~3.3 s ≈ 10 s; `.entity()` ki simplicity gayi aur format instructions (`getFormat()`) khud jodni padti hain.
+
+## ADR-013: Ticket idempotency: per-customer key, pehle lookup, phir UNIQUE constraint; LLM call transaction ke bahar
+- **Date:** 2027-01-02
+- **Milestone:** M2
+- **Context:** Same message do baar (double click) se do tickets nahi banne chahiye. LLM call 3-10 s leti hai.
+- **Options:** (a) client `X-Idempotency-Key` + DB `UNIQUE (customer_id, idempotency_key)`; (b) server `(customer, message hash, time window)` se dedupe; (c) kuch nahi. Transaction ke liye: poora `create()` `@Transactional`, ya har repository call ka chhota transaction.
+- **Decision:** (a), key required (1-100 chars), per customer. Flow: lookup → mila to same message pe 200 / alag pe 409 (LLM call nahi) → `extract()` kisi transaction ke bahar → `saveAndFlush`. Insert pe `DataIntegrityViolationException` aaye to winner dobara dhoondh ke wahi lautao; winner na mile to rethrow. `TicketService` jaan-boojh ke `@Transactional` nahi.
+- **Kyun:** Lookup akele race nahi rok sakta (do requests ek saath uske paar nikal jaati hain); sirf DB constraint guarantee deta hai. Test (`CyclicBarrier`) aur asli app (2 parallel curl) dono me race path chala: 201 + 200, 1 row. LLM call transaction me hoti to har request seconds tak pooled connection pakadti (default pool 10). Postgres me fail hue statement ke baad transaction aborted ho jaata hai, to `@Transactional` ke andar catch ke baad lookup bhi nahi chalta. Alag message pe 409, kyunki purana ticket chupchaap lautane se naya complaint gum ho jaata. Trade-off: race me dono requests LLM call karti hain (ticket ek hi). M5 refund me paisa judega: wahan `PENDING` row pehle ya lock socho.
+
+## ADR-014: LLM ka nikala `orderId` untrusted hai: customer ka na ho to `null`, request reject nahi
+- **Date:** 2027-01-02
+- **Milestone:** M2
+- **Context:** Model customer ke text se `orderId` padhta hai. Customer 1 "order 2" likh sakta hai jo customer 2 ka hai, ya aisa number jo exist hi nahi karta.
+- **Options:** (a) `orderId = null` karke ticket save; (b) request reject (400/404); (c) jaisa aaya waisa save
+- **Decision:** (a). `OrderRepository.findByIdAndCustomerId`; na mile to `null` aur info log (order id nahi).
+- **Kyun:** (c) doosre customer ka order ticket pe daal deta (CLAUDE.md rule). (b) ka alag error bata deta ki kaunse order ids exist karte hain (enumeration), aur complaint phir bhi asli hai. Trade-off (manual check me dikha): `summary` me customer ka likha "order 2" reh jaata hai jabki `orderId` null hai. Data leak nahi (customer ka apna text hai), par ticket ulta-pulta dikhta hai; owner view / M2.5 me tay karna.

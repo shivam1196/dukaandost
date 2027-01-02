@@ -62,7 +62,8 @@ TODO
 | Component | Responsibility | Milestone |
 |---|---|---|
 | ChatController | Customer ke message lena, streaming response dena | M1 |
-| TicketExtractor | TODO | M2 |
+| TicketExtractor | Customer ke free-text message se validated `TicketDraft` nikaalna (structured output + validation-retry, max 3 calls) | M2 |
+| TicketService | Ticket idempotently banana: customer check, key lookup, extraction, order ownership, save | M2 |
 | PolicyRag | TODO | M4 |
 | OrderTools | TODO | M5 |
 | IntentRouter | TODO | M7 |
@@ -74,7 +75,8 @@ TODO
 
 ```
 orders(id, customer_id, status, amount, created_at, ...)
-tickets(id, customer_id, order_id, issue_type, sentiment, status, ...)
+tickets(id, customer_id, order_id NULL, idempotency_key, message, issue_type, priority, summary, sentiment, status, created_at,
+        UNIQUE (customer_id, idempotency_key))   -- M2, V3; priority code se (ADR-011)
 refunds(id, order_id, amount, status, idempotency_key UNIQUE, ...)
 TODO
 ```

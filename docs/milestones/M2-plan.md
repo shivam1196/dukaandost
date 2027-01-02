@@ -60,4 +60,10 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
      - ⚠️ Finding: `summary` me phir bhi "order 2" likha hai. Data leak nahi hai (ye customer ka apna likha number hai, DB se nahi aaya), par ticket apne aap me ulta-pulta hai: `orderId` null, summary me order number. M2.5 / owner view ke liye socho: ownership fail ho to summary me note jode, ya chhod de?
   6. Double click (2 parallel curl, same key) → 201 + 200, DB me 1 row; log me "Idempotency race ... returning ticket 52". Asli app me bhi race path chala
   - Dev DB me 4 manual tickets reh gaye (keys `manual-m2-1798854003-*`)
-- ⏭️ **Step 6: close-out**: ADR drafts (priority server-side, validation-retry strategy, idempotency, ownership → null), DESIGN.md (`TicketExtractor`, data model), learnings.md, failure drill ki yaad, `git tag m2`
+- 🔄 **Step 6: close-out**
+  - ✅ ADR-011 (priority server-side), ADR-012 (validation-retry), ADR-013 (idempotency + transaction boundary), ADR-014 (ownership → null): Claude drafts, `decisions.md`
+  - ✅ DESIGN.md: `TicketExtractor` / `TicketService` components, `tickets` data model
+  - ✅ learnings.md M2 section (Claude draft; baad me apne shabdon me likhna). Step 3/4 ke skipped explain-back sawal "Khud se pucho" me hain
+  - ⏭️ User: failure drill (galat JSON → 3 attempts → 502; info nahi → null, retry nahi; double click → kitne tickets?), nateeja learnings.md me
+  - ⏭️ User: `git diff main...m2-message-ticket` padhna (`TicketService`, `TicketExtractor`, V3)
+  - ⏭️ Phir: ROADMAP M2 `[x]`, spec Done checklist, `git tag m2`
