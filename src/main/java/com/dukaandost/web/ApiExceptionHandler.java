@@ -1,5 +1,8 @@
 package com.dukaandost.web;
 
+import com.dukaandost.customer.CustomerNotFoundException;
+import com.dukaandost.ticket.IdempotencyKeyConflictException;
+import com.dukaandost.ticket.TicketExtractionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.retry.NonTransientAiException;
@@ -56,6 +59,28 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail llmRejected(NonTransientAiException e) {
         log.error("LLM rejected the request: {}", e.getMessage());
         return problem(HttpStatus.BAD_GATEWAY, "Assistant error", ASSISTANT_UNAVAILABLE);
+    }
+
+    /**
+     * The model kept returning invalid ticket JSON until the retry cap. 502: our upstream failed, nothing was saved,
+     * and the client may retry with the same idempotency key.
+     */
+    @ExceptionHandler(TicketExtractionException.class)
+    public ProblemDetail ticketExtractionFailed(TicketExtractionException e) {
+        log.warn(e.getMessage()); // field names only, no customer text
+        return problem(HttpStatus.BAD_GATEWAY, "Could not process message",
+                "We could not turn your message into a ticket right now. Please try again.");
+    }
+
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    public ProblemDetail idempotencyKeyConflict(IdempotencyKeyConflictException e) {
+        return problem(HttpStatus.CONFLICT, "Idempotency key conflict",
+                "This X-Idempotency-Key was already used with a different message. Use a new key for a new message.");
+    }
+
+    @ExceptionHandler(CustomerNotFoundException.class)
+    public ProblemDetail customerNotFound(CustomerNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "Customer not found", "No customer with this X-Customer-Id.");
     }
 
     /**

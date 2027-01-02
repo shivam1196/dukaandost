@@ -13,4 +13,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      */
     @EntityGraph(attributePaths = {"customer", "product"})
     Optional<Order> findWithDetailsById(Long id);
+
+    /**
+     * Ownership-scoped lookup: empty when the order does not exist or belongs to another customer.
+     * Use this (not findById) whenever the order id came from a customer or from the LLM.
+     */
+    Optional<Order> findByIdAndCustomerId(Long id, Long customerId);
 }

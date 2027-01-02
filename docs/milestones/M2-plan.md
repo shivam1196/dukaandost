@@ -41,12 +41,15 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
   - Sirf `JacksonException`, khaali/`null` jawab aur violations retry hote hain. Transport errors (Ollama band) seedha bahar jaate hain, warna ADR-006 ke 2 attempts x 3 = 6 calls
   - `TicketExtractionException` (attempts, failed fields). Logs aur exception message me sirf field naam, customer text ya model ka jawab nahi
   - `TicketExtractorTest`: 11 tests (retry with previous reply + error, Bean Validation retry, >200 chars, non-JSON/empty, cap → exception, `orderId = null` → 1 call, transport → 1 call). `./mvnw test`: 40/40 green
-  - Explain back: pending
+  - Explain back: skipped (user ne Step 4 pe aage badhna chuna)
 
-- ⏭️ **Step 4: wiring** (Claude, user review)
-  - `TicketController` `POST /api/tickets`: headers `X-Customer-Id` / `X-Idempotency-Key`, 201 / 200 / 400 / 404 / 409
-  - Idempotency: pehle lookup, phir insert; unique constraint race pe `DataIntegrityViolationException` pakad ke existing ticket lautana
-  - Order ownership check (`orderId` customer ka nahi / exist nahi → `null`)
-  - `ApiExceptionHandler`: `TicketExtractionException` → 502
-- ⏭️ **Step 5: acceptance tests** (spec ki list), phir asli Ollama pe manual check
+- ✅ **Step 4: wiring + acceptance tests** (Claude, user review), commit "M2 step 4: POST /api/tickets"
+  - `TicketService` (jaan-boojh ke `@Transactional` nahi): customer check (404) → idempotency lookup (same message 200, alag 409, LLM call nahi) → `extract()` **transaction ke bahar** (LLM ke seconds tak connection pakad ke nahi rakhna) → ownership → `saveAndFlush`
+  - Race: do requests lookup ke paar → UNIQUE constraint ek insert rokta hai → loser `DataIntegrityViolationException` pakad ke winner ka ticket lautata hai (koi aur constraint ho to rethrow). Trade-off: race me dono LLM call karte hain, ticket ek hi banta hai
+  - Ownership: `OrderRepository.findByIdAndCustomerId`; LLM ka `orderId` untrusted input hai
+  - `TicketController` `POST /api/tickets`: headers `X-Customer-Id` (long) / `X-Idempotency-Key` (1-100 chars); body/header checks LLM se pehle
+  - `ApiExceptionHandler`: `TicketExtractionException` → 502, `IdempotencyKeyConflictException` → 409, `CustomerNotFoundException` → 404 (transport 503 pehle se)
+  - `TicketRepository` finder pe `@EntityGraph("order")`: open-in-view off hai, replay response me `orderId` padhna hai
+  - `TicketControllerTest`: 13 acceptance tests, asli Postgres + mock `ChatModel`; sirf `it-%` keys wali rows cleanup. Concurrent test `CyclicBarrier` se dono requests ko LLM call ke andar rokta hai; log me race path confirm (`duplicate key` → "Idempotency race ... returning ticket"). `./mvnw test`: 53/53 green
+- ⏭️ **Step 5: manual check** asli Ollama pe (`./mvnw spring-boot:run` + curl), spec ke 2 examples + double click; nateeja learnings.md me
 - ⏭️ **Step 6: close-out**: ADR drafts (priority server-side, validation-retry strategy, idempotency, ownership → null), DESIGN.md (`TicketExtractor`, data model), learnings.md, failure drill ki yaad, `git tag m2`
