@@ -60,7 +60,7 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
      - ⚠️ Finding: `summary` me phir bhi "order 2" likha hai. Data leak nahi hai (ye customer ka apna likha number hai, DB se nahi aaya), par ticket apne aap me ulta-pulta hai: `orderId` null, summary me order number. M2.5 / owner view ke liye socho: ownership fail ho to summary me note jode, ya chhod de?
   6. Double click (2 parallel curl, same key) → 201 + 200, DB me 1 row; log me "Idempotency race ... returning ticket 52". Asli app me bhi race path chala
   - Dev DB me 4 manual tickets reh gaye (keys `manual-m2-1798854003-*`)
-- 🔄 **Step 6: close-out**
+- ✅ **Step 6: close-out** (2027-01-02, tag `m2`)
   - ✅ ADR-011 (priority server-side), ADR-012 (validation-retry), ADR-013 (idempotency + transaction boundary), ADR-014 (ownership → null): Claude drafts, `decisions.md`
   - ✅ DESIGN.md: `TicketExtractor` / `TicketService` components, `tickets` data model
   - ✅ learnings.md M2 section (Claude draft; baad me apne shabdon me likhna). Step 3/4 ke skipped explain-back sawal "Khud se pucho" me hain
@@ -70,5 +70,6 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
     - Galat output, pehli koshish: prompt me "issueType hamesha BROKEN likho" → model ne **nahi maana**, pehli baar `DAMAGED` (retry hua hi nahi). Schema enum + few-shot ne ek prompt line ko hara diya
     - Galat output, doosri koshish: `TicketDraft.summary` thodi der ke liye `@Size(max = 5)` → 3× "attempt n/3 invalid, fields: [summary]" → 502 (7.7 s), DB me 0 ✅. Log me sirf field naam. File wapas restore
     - Script ki galti (Claude): parallel curls ke baad bina argument wala `wait` background app ka bhi intezaar karta raha. App process band karke aage badhaya
-  - ⏭️ User: `git diff main...m2-message-ticket` padhna (`TicketService`, `TicketExtractor`, V3)
-  - ⏭️ Phir: ROADMAP M2 `[x]`, spec Done checklist, `git tag m2`
+  - ✅ User ne `git diff main...m2-message-ticket` padha
+  - ✅ ROADMAP M2 `[x]`, spec acceptance + Done checklist tick, `./mvnw test` 53/53, `git tag m2` (merge user karega)
+- ⏭️ **Agla: M2.5 (extraction evals):** spec user likhega (`_TEMPLATE.md` se). Design user ka: dataset, metrics (invention rate), threshold. Input: Step 2 ke 6 asli messages, "order 2 summary" finding

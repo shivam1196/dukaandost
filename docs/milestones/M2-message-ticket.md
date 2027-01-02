@@ -97,25 +97,25 @@ Java object me convert karke DB me save karegi aur ticket id return karegi, jise
 ## Acceptance criteria
 
 **Automated tests** (mocked `ChatModel`, `./mvnw test`; LLM ka jawab test khud tay karta hai):
-- [ ] Mock valid `TicketDraft` de (`orderId = 1`, customer 1 ka order) → `201`, ticket DB me save, `customerId = 1`, `status = OPEN`, original message save
-- [ ] Har `issueType` ke liye `priority` mapping table ke hisaab se aati hai (unit test, LLM nahi)
-- [ ] Same `issueType`, alag sentiment (`NEUTRAL` vs `NEGATIVE`) → same `priority`
-- [ ] Mock `orderId = null` de → ticket save, `orderId = null`, **sirf 1 LLM call** (retry nahi)
-- [ ] Mock pehli baar galat enum (`BROKEN`) de, doosri baar sahi → ticket save, 2 LLM calls
-- [ ] Retry wale doosre prompt me pehle attempt ka galat jawab aur validation error dono maujood hain
-- [ ] Mock har baar galat de → 3 calls ke baad `502`, DB me 0 tickets
-- [ ] Mock customer 2 ka `orderId` de, ya aisa `orderId` jo exist hi nahi karta → dono case me `201`, `orderId = null`
-- [ ] Message me "customer 2" likha ho, header `X-Customer-Id: 1` → ticket ka `customerId = 1`
-- [ ] Message khaali / 2000 se lamba → `400`, **0 LLM calls**
-- [ ] `X-Customer-Id` ya `X-Idempotency-Key` missing → `400`, 0 LLM calls
-- [ ] Same `X-Idempotency-Key` se doosri request → `200` + wahi ticket, DB me 1 ticket, doosri baar LLM call nahi
-- [ ] Same key, alag message → `409`, DB me 1 hi ticket, LLM call nahi
-- [ ] Same key ke saath do requests **ek saath** (concurrent) → DB me 1 ticket
-- [ ] `ChatModel` exception phenke (Ollama band) → `503`, 0 tickets
+- [x] Mock valid `TicketDraft` de (`orderId = 1`, customer 1 ka order) → `201`, ticket DB me save, `customerId = 1`, `status = OPEN`, original message save
+- [x] Har `issueType` ke liye `priority` mapping table ke hisaab se aati hai (unit test, LLM nahi)
+- [x] Same `issueType`, alag sentiment (`NEUTRAL` vs `NEGATIVE`) → same `priority`
+- [x] Mock `orderId = null` de → ticket save, `orderId = null`, **sirf 1 LLM call** (retry nahi)
+- [x] Mock pehli baar galat enum (`BROKEN`) de, doosri baar sahi → ticket save, 2 LLM calls
+- [x] Retry wale doosre prompt me pehle attempt ka galat jawab aur validation error dono maujood hain
+- [x] Mock har baar galat de → 3 calls ke baad `502`, DB me 0 tickets
+- [x] Mock customer 2 ka `orderId` de, ya aisa `orderId` jo exist hi nahi karta → dono case me `201`, `orderId = null`
+- [x] Message me "customer 2" likha ho, header `X-Customer-Id: 1` → ticket ka `customerId = 1`
+- [x] Message khaali / 2000 se lamba → `400`, **0 LLM calls**
+- [x] `X-Customer-Id` ya `X-Idempotency-Key` missing → `400`, 0 LLM calls
+- [x] Same `X-Idempotency-Key` se doosri request → `200` + wahi ticket, DB me 1 ticket, doosri baar LLM call nahi
+- [x] Same key, alag message → `409`, DB me 1 hi ticket, LLM call nahi
+- [x] Same key ke saath do requests **ek saath** (concurrent) → DB me 1 ticket
+- [x] `ChatModel` exception phenke (Ollama band) → `503`, 0 tickets
 
 **Manual check** (asli Ollama, `learnings.md` me result likho; exact values flaky ho sakti hain, baad me M4.5 evals me jayenge):
-- [ ] "Order 1 ka saaman toota aaya" (customer 1) → `orderId = 1`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
-- [ ] "Mera saaman kharab aaya" (order id nahi) → `orderId = null`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
+- [x] "Order 1 ka saaman toota aaya" (customer 1) → `orderId = 1`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
+- [x] "Mera saaman kharab aaya" (order id nahi) → `orderId = null`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
 
 ## Main review karunga 🔍
 Claude likhega, active review flow ke saath (CLAUDE.md: predict → code → explain back → bug hunt):
@@ -142,9 +142,9 @@ Sab close (2027-01-02). Faisle upar Scope me likhe hain:
 - Retry prompt me pichhla galat jawab + error dono (Do alag validation)
 
 ## Done hone ke baad
-- [ ] Saare tests pass (`./mvnw test`)
-- [ ] Diff khud padha aur har change samjha
-- [ ] `git tag m2`
-- [ ] `learnings.md` updated
-- [ ] `decisions.md` updated (agar koi decision liya)
-- [ ] `ROADMAP.md` me `[x]`
+- [x] Saare tests pass (`./mvnw test`, 53/53, 2027-01-02)
+- [x] Diff khud padha aur har change samjha
+- [x] `git tag m2`
+- [x] `learnings.md` updated (Claude draft; apne shabdon me likhna baaki)
+- [x] `decisions.md` updated (ADR-011 se ADR-014)
+- [x] `ROADMAP.md` me `[x]`

@@ -12,7 +12,7 @@ Spec file sirf M0 aur M1 ki ready hai. Baaki milestones ka spec **aap khud** `_T
 |---|---|---|---|---|---|
 | [x] | M0 | Setup: project, Docker, fake store data | Project structure, Claude Code workflow | CCA 3.4 | `M0-setup.md` ✅ |
 | [x] | M1 | Basic support chat + streaming | `ChatClient`, system prompt, streaming | AI#7, AI#22, Inf#1, Inf#2 | `M1-basic-chat.md` ✅ |
-| [ ] | M2 | Message → Ticket | Structured output, schema design, validation-retry | AI#13, CCA 4.2, 4.3, 4.4 | `M2-message-ticket.md` |
+| [x] | M2 | Message → Ticket | Structured output, schema design, validation-retry | AI#13, CCA 4.2, 4.3, 4.4 | `M2-message-ticket.md` ✅ |
 | [ ] | **M2.5** | **Evals #1: ticket extraction** 🆕 | Eval dataset, field-wise accuracy, invention rate, regression gate | AI#15, CCA 5.5 | aap likhoge |
 | [ ] | M3 | Conversation memory + PII redaction | Advisors, `ChatMemory`, summarization, case facts | AI#12, AI#18, CCA 5.1 | aap likhoge |
 | [ ] | M4 | Policy Q&A + hybrid search + reranker | RAG, ETL, PGVector, full-text search | AI#2, AI#3, AI#4, AI#5, AI#14 | aap likhoge |
@@ -45,7 +45,7 @@ Time wahan do jahan galti mehengi hai ya chhupi rehti hai, syntax yaad karne me 
 | # | ⚡ Trivial: Claude karega | 🔥 Failure drill: khud todo aur dekho |
 |---|---|---|
 | M1 ✅ | Controller, SSE wiring, `index.html`, exception handler, test scaffolding | ✅ Ollama band → 503 / `error` event. ✅ Stream ke beech tab band → Ollama ruka (1.1 s vs 9.9 s). ✅ Galat model naam → 502 |
-| M2 | `Ticket` entity, Flyway migration, enums, repository, DTOs, controller, test scaffolding | Model galat JSON / galat enum de → validation error ke saath retry, cap ke baad graceful error. Message me info hi nahi → field `null`, retry loop nahi. **Same message do baar submit (double click) → kitne tickets bane?** |
+| M2 ✅ | `Ticket` entity, Flyway migration, enums, repository, DTOs, controller, test scaffolding | ✅ Galat output → 3 attempts → 502, DB me 0 (prompt se "BROKEN" maangna kaam nahi aaya; `summary` limit tang karke toda). ✅ Info nahi → `null`, retry nahi. ✅ **Double click: 5 requests ek saath → 1 ticket** |
 | M2.5 | Dataset file format + loader, Maven profile (`-Pevals`), score report print | Same eval 3 baar (temp 0 pe bhi) → score kitna hilta hai? Dataset me sirf aasan cases → jhootha 100%; mushkil cases daalo (order id nahi, do problems ek message me, mixed Hinglish). Prompt badla → kaunsa field gira (regression)? Eval messages galti se few-shot examples me chale gaye (leakage) → score jhootha badha? |
 | M3 | Memory table migration, config properties, PII regex patterns + unit tests | **Do tabs se ek hi conversation me ek saath message** → order sahi? koi message gum? App restart beech me → memory bachi? Context window se lambi conversation → case facts bache? |
 | M4 | Sample policy docs, file loading plumbing, tsvector column/index migration | ETL do baar chalao → **duplicate chunks?** Policy badli → purane embeddings stale? Ingest ke beech embedding model band → aadha data? Retrieval khaali → "nahi pata" ya invent? |
