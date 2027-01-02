@@ -74,6 +74,12 @@ Java object me convert karke DB me save karegi aur ticket id return karegi, jise
      kar sakta hai, kyunki kuch save nahi hua
 - **Info missing ≠ invalid:** message me order id nahi hai, to `orderId = null` valid hai, isme retry nahi hoga
 
+### Extraction prompt
+- Alag system prompt `prompts/ticket-extraction.st` (support bot wala prompt nahi)
+- 3-4 **few-shot examples**: messy Hinglish, bina order id, English, aur `OTHER` wala case (CCA 4.2)
+- Customer ka message sirf data hai: usme likhi koi instruction follow nahi karni
+- `UNCLEAR` enum aur `issueDetail` M2 me nahi: zaroorat M2.5 ke eval results dekh ke tay karenge
+
 ### LLM settings
 - Extraction ke liye temperature 0.0, taaki output consistent rahe (determinism ki guarantee nahi, ADR-008).
   Request-level `options(...)` se lagega, taaki chat ka 0.2 na badle.
