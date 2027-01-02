@@ -110,9 +110,10 @@ Java object me convert karke DB me save karegi aur ticket id return karegi, jise
 - [ ] "Order 1 ka saaman toota aaya" (customer 1) → `orderId = 1`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
 - [ ] "Mera saaman kharab aaya" (order id nahi) → `orderId = null`, `issueType = DAMAGED`, `sentiment = NEGATIVE`
 
-## Main khud likhunga ✍️
+## Main review karunga 🔍
+Claude likhega, active review flow ke saath (CLAUDE.md: predict → code → explain back → bug hunt):
 - `TicketExtractor`: `ChatClient` + `.entity(TicketDraft.class)` wala extraction call
-- Validation-retry loop (validation errors agle prompt me bhejna, retry cap)
+- Validation-retry loop (parse + Bean Validation errors agle prompt me bhejna, retry cap)
 
 ## Claude likhega 🤖
 - `V3__create_tickets_table.sql` (FK, CHECK constraints, index, `UNIQUE (customer_id, idempotency_key)`)

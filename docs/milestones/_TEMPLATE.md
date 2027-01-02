@@ -23,8 +23,9 @@
 - [ ] 
 - [ ] 
 
-## Main khud likhunga ✍️
-💭 Naye concept wala core code. Claude isko implement nahi karega, sirf samjhayega aur review karega.
+## Main review karunga 🔍
+💭 Naye Spring AI concept wala core code. Claude likhega, par active review flow ke saath (CLAUDE.md):
+concept samjhana → mera prediction → code → explain back → kabhi-kabhi bug hunt.
 - 
 
 ## Claude likhega 🤖
