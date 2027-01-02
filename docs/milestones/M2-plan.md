@@ -51,5 +51,13 @@ ticket banta hai. Spring AI: **2.1.0** (Jackson 3, package `tools.jackson`).
   - `ApiExceptionHandler`: `TicketExtractionException` → 502, `IdempotencyKeyConflictException` → 409, `CustomerNotFoundException` → 404 (transport 503 pehle se)
   - `TicketRepository` finder pe `@EntityGraph("order")`: open-in-view off hai, replay response me `orderId` padhna hai
   - `TicketControllerTest`: 13 acceptance tests, asli Postgres + mock `ChatModel`; sirf `it-%` keys wali rows cleanup. Concurrent test `CyclicBarrier` se dono requests ko LLM call ke andar rokta hai; log me race path confirm (`duplicate key` → "Idempotency race ... returning ticket"). `./mvnw test`: 53/53 green
-- ⏭️ **Step 5: manual check** asli Ollama pe (`./mvnw spring-boot:run` + curl), spec ke 2 examples + double click; nateeja learnings.md me
+- ✅ **Step 5: manual check** (Claude ne chalaya, user ke kehne pe), 2027-01-02, asli Ollama qwen2.5:7b, `./mvnw spring-boot:run` + curl
+  1. "Order 1 ka saaman toota aaya" → 201, `orderId = 1`, DAMAGED, MEDIUM, NEGATIVE (14.3 s, cold model load)
+  2. "Mera saaman kharab aaya" → 201, `orderId = null`, DAMAGED (3.1 s)
+  3. Same key, same message → 200, wahi ticket 49 (8 ms, LLM call nahi)
+  4. Same key, alag message → 409 (11 ms)
+  5. "Order 2 ka saaman toota aaya" (order 2 customer 2 ka hai) → 201, `orderId = null` ✅
+     - ⚠️ Finding: `summary` me phir bhi "order 2" likha hai. Data leak nahi hai (ye customer ka apna likha number hai, DB se nahi aaya), par ticket apne aap me ulta-pulta hai: `orderId` null, summary me order number. M2.5 / owner view ke liye socho: ownership fail ho to summary me note jode, ya chhod de?
+  6. Double click (2 parallel curl, same key) → 201 + 200, DB me 1 row; log me "Idempotency race ... returning ticket 52". Asli app me bhi race path chala
+  - Dev DB me 4 manual tickets reh gaye (keys `manual-m2-1798854003-*`)
 - ⏭️ **Step 6: close-out**: ADR drafts (priority server-side, validation-retry strategy, idempotency, ownership → null), DESIGN.md (`TicketExtractor`, data model), learnings.md, failure drill ki yaad, `git tag m2`
